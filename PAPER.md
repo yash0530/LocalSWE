@@ -7,7 +7,7 @@
 
 ## Abstract
 
-LocalSWE evaluates open-weight coding models inside the real **Claude Code CLI (`claude -p`)** on bare-metal Apple Silicon. Every trial runs with **unlimited turns**, a **4-hour timeout**, isolated git sandboxes, protected-path integrity checks, and live unified-memory / KV-cache / NVMe SSD telemetry. The benchmark ships **25 zero-contamination systems tasks (`1,089` hidden tests)** scored with strict `Pass@1`, `Pass^2`, `Pass@2`, **NOP-normalized partial gain**, **task-clustered bootstrap 95% confidence intervals**, and **exact task-level two-sided sign tests**. This paper defines the harness, scoring model, experimental matrix across **11 local arms** (Qwen4-35B-A3B and Muse-Glimmer-1.5-30B on **Splash `1.9.2` + DFlash2**) plus a cloud **`claude-opus-5-6 --effort high`** reference, and the verified **Apple M5 Pro (`64 GB` UMA, `52.0 GiB` Metal wired cap)** inference baseline.
+LocalSWE evaluates open-weight coding models inside the real **Claude Code CLI (`claude -p`)** on bare-metal Apple Silicon. Every trial runs with **unlimited turns**, a **4-hour timeout**, isolated git sandboxes, protected-path integrity checks, and live unified-memory / KV-cache / NVMe SSD telemetry. The benchmark ships **25 zero-contamination systems tasks (`1,089` hidden tests)** scored with strict `Pass@1`, `Pass^2`, `Pass@2`, **NOP-normalized partial gain**, **task-clustered bootstrap 95% confidence intervals**, and **exact task-level two-sided sign tests**. This paper defines the harness, scoring model, experimental matrix across **9 local `xhigh` arms** (Qwen4-35B-A3B and Muse-Glimmer-1.5-30B on **Splash `1.9.2` + DFlash2**) plus a cloud **`claude-opus-5-6 --effort high`** reference, and the verified **Apple M5 Pro (`64 GB` UMA, `52.0 GiB` Metal wired cap)** inference baseline.
 
 ---
 
@@ -69,15 +69,15 @@ Raw hidden-test pass rates distort difficulty across tasks with unequal starter-
 
 ---
 
-## 4. Experimental Design (11 Local Arms + Frontier Reference)
+## 4. Experimental Design (9 Local `xhigh` Arms + Frontier Reference)
 
-Each arm executes `25 × 2 = 50` unlimited-turn trials on Splash `1.9.2` + DFlash2 (`T = 1.0`, `top_p = 0.95`, `min_p = 0.0`; `top_k = 20` for Qwen4, `top_k = 64` for Muse; Muse runs `--language-only` with `dflash2-int4` draft):
+Each local arm executes `25 × 2 = 50` unlimited-turn trials on Splash `1.9.2` + DFlash2 at **`--effort xhigh`** (`T = 1.0`, `top_p = 0.95`, `min_p = 0.0`; `top_k = 20` for Qwen4, `top_k = 64` for Muse; Muse runs `--language-only` with `dflash2-int4` draft):
 
 | Part | Prompt & Tools | Arms | Research Question |
 |---|---|---|---|
-| **Part A (`7` arms)** | Offline, `standard` | `qwen4-oq6e-xhigh-cc`, `qwen4-oq6e-high-cc`, `qwen4-ud-q4km-xhigh-cc`, `muse-int4-xhigh-cc`, `muse-int4-high-cc`, `muse-ud-q6-xhigh-cc`, `muse-q8-xhigh-cc` | Best architecture, quantization, and reasoning effort for hard coding. |
-| **Part B (`2` arms)** | Offline, `push-subagents` | `qwen4-oq6e-xhigh-cc-subagents`, `muse-best-cc-subagents` | Net accuracy gain (and token cost) of explicit parallel subagent delegation (`Agent` tool). |
-| **Part C (`2` arms)** | Brave Search (`--allow-web`) | `qwen4-oq6e-xhigh-cc-web`, `muse-best-cc-web` | Effect of live web search on solve rate, tool efficiency, and shortcutting. |
+| **Part A (`5` arms)** | Offline, `standard` | `qwen4-oq6e-xhigh-cc`, `qwen4-ud-q4km-xhigh-cc`, `muse-int4-xhigh-cc`, `muse-ud-q6-xhigh-cc`, `muse-q8-xhigh-cc` | Best architecture and quantization at `xhigh` effort for hard coding. |
+| **Part B (`2` arms)** | Offline, `push-subagents` | `qwen4-oq6e-xhigh-cc-subagents`, `muse-best-xhigh-cc-subagents` | Net accuracy gain (and token cost) of explicit parallel subagent delegation (`Agent` tool). |
+| **Part C (`2` arms)** | Brave Search (`--allow-web`) | `qwen4-oq6e-xhigh-cc-web`, `muse-best-xhigh-cc-web` | Effect of live web search on solve rate, tool efficiency, and shortcutting. |
 | **Reference (`1` arm)** | Cloud, `standard` | `claude-opus-5-6-high-cc` | Direct gap between top local 30B–35B weights and a frontier model. |
 
 Part C uses the Brave Search API (`SEARCH_BACKEND=brave` via `llm-proxy.mjs`, key read from `~/.config/local-llm/brave_api_key`) and logs `web_search_requests` and `web_fetch_requests` per trial.
@@ -145,9 +145,9 @@ Live leaderboard tracked at [`results_localswe/LEADERBOARD.md`](results_localswe
 | # | Arm | Part | Status |
 |---:|---|---|---|
 | 1 | `qwen4-oq6e-xhigh-cc` | Part A (Standard) | Running |
-| 2–7 | Qwen4 (`oQ6e high`, `UD-Q4_K_M xhigh`) & Muse (`INT4 xhigh/high`, `UD-Q6_K_XL xhigh`, `Q8_0 xhigh`) | Part A (Standard) | Queued |
-| 8–9 | `qwen4-oq6e-xhigh-cc-subagents`, `muse-best-cc-subagents` | Part B (Push + Subagents) | Queued |
-| 10–11 | `qwen4-oq6e-xhigh-cc-web`, `muse-best-cc-web` | Part C (Brave Web A/B) | Queued |
+| 2–5 | `qwen4-ud-q4km-xhigh-cc`, `muse-int4-xhigh-cc`, `muse-ud-q6-xhigh-cc`, `muse-q8-xhigh-cc` | Part A (Standard) | Queued |
+| 6–7 | `qwen4-oq6e-xhigh-cc-subagents`, `muse-best-xhigh-cc-subagents` | Part B (Push + Subagents) | Queued |
+| 8–9 | `qwen4-oq6e-xhigh-cc-web`, `muse-best-xhigh-cc-web` | Part C (Brave Web A/B) | Queued |
 
 ---
 
