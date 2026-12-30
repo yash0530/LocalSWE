@@ -1,6 +1,6 @@
-# LocalSWE: Benchmarking Local Coding Agents on Apple Silicon Without Toy Loops or Saturated Tests
+# LocalSWE
 
-**Author:** Yash Patel (with autonomous instrumentation, auditing & verification via Antigravity)  
+**Author:** Yash Jain  
 **Repository:** [`github.com/yash0530/LocalSWE`](https://github.com/yash0530/LocalSWE) · **Suite:** `LocalSWE` (`tasks_localswe/`) · **Last Updated:** December 30, 2026 *(living paper — updated as Arms 1–11 complete)*
 
 > **Status:** The **25-task LocalSWE suite** (`1,089` hidden tests), **real Claude Code CLI harness**, and **Apple M5 Pro hardware/Splash `1.9.2`/SSD-swarm benchmarks** are complete and verified (`0` kernel panics). The **11-arm LocalSWE coding evaluation** is actively running serially inside real Claude Code CLI (`Arm 1/11: qwen4-oq6e-xhigh-cc` is running now). Results below update automatically after each milestone.

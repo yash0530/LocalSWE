@@ -1,6 +1,6 @@
 # M5-Bench v2.0.0: Quantization Fidelity, Multi-Turn Agentic Coding, and Joint Concurrency × Context Envelopes on Apple Silicon
 
-**Author:** Yash Patel (with autonomous instrumentation & auditing via Antigravity / M5-Bench Harness `v2.0.0`)  
+**Author:** Yash Jain  
 **Repository:** `github.com/yash0530/M5-Bench` · **Release:** `v2.0.0` · **Date:** December 6, 2026
 
 ---
