@@ -4,7 +4,10 @@
 
 M5-Bench combines a Terminal-Bench 2.0–style task suite (with FrontierCode 2.0 blocking scope and reverse-test verification) with low-level `oMLX` telemetry: KV-cache purges, NVMe SSD spillover, wired GPU memory, logit KL divergence, swap, and kernel panics. Each model gets one publishable **Model Card**, and the reporter answers one question: *which configuration should I run on this machine?*
 
-> Status: **`v2.0.0` complete** — 4-quant `Qwen4-35B-A3B` sweep (`oQ4e`/`oQ5e`/`oQ6e`/`oQ8e`) across **5 Tracks (`A, B @ 52 GiB, Q, C, D`)**, **`40` tasks × `2` trials (`320` agentic trials)**, **`PARITY: OK (0 errors, 36 warnings)`**, **`0` kernel panics**. Read **[`PAPER.md`](PAPER.md)** ([LaTeX](docs/paper.tex)), **[`results/LEADERBOARD.md`](results/LEADERBOARD.md)**, **[`results/REPORT.html`](results/REPORT.html)**, and **[`docs/PROGRESS.md`](docs/PROGRESS.md)**.
+> **New — `LocalSWE` (25-Task Real Claude Code Benchmark, `1,089` Hidden Tests):**
+> Both Qwen4-35B-A3B and Muse-Glimmer-1.5-30B nearly saturated the legacy 40-task suite below (`95–96%` functional pass). **`LocalSWE`** (`tasks_localswe/` → `tasks_frontier_v2/`) replaces it with `25` zero-contamination systems/compilers/security/large-repo tasks run **100% inside the real Claude Code CLI (`claude -p`)** with unlimited turns (`--max-turns 0`), NOP-normalized partial scoring, task-clustered 95% CIs, subagent-push A/Bs, and Brave Search web A/Bs.
+> Read the living plain-English paper: **[`LOCALSWE_PAPER.md`](LOCALSWE_PAPER.md)** · Live leaderboard: **[`results_localswe/LEADERBOARD.md`](results_localswe/LEADERBOARD.md)** · Runner: **[`scripts/run_frontier_claude_code.py`](scripts/run_frontier_claude_code.py)**.
+> *(Legacy `v2.0.0` status preserved below: 4-quant `Qwen4-35B-A3B` sweep on `oMLX`, `40×2 = 320` trials, [`PAPER.md`](PAPER.md), [`results/LEADERBOARD.md`](results/LEADERBOARD.md).)*
 
 ---
 

@@ -1,0 +1,15 @@
+schema_version = "1.4"
+
+[task]
+id = "frontier_v2/03_type_inference_hm_let_poly"
+category = "frontier_v2"
+difficulty = "frontier"
+
+[agent]
+timeout_sec = 14400
+max_turns = 250
+
+[verifier]
+timeout_sec = 120
+reverse_test_required = false
+protected_paths = ["tests/test_smoke.py"]

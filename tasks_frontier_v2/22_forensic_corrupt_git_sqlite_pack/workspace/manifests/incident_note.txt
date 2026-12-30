@@ -1,0 +1,5 @@
+INCIDENT INC-4829
+A genuine hotfix commit referencing INC-4829 and applying half-up rounding to settlement fees
+was written to repo.git before the ref fault. An aborted WIP experiment commit also exists.
+Reconstruct the verified SQLite ledger using db/ledger.sqlite, db/backups/*.jsonl, and db/ledger_wal_fragment.jsonl.
+Reconstruct archives/bundle.tar.gz using the clean shards and XOR parity.

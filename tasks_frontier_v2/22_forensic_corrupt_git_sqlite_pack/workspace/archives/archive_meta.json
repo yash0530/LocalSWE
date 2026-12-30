@@ -1,0 +1,17 @@
+{
+  "archive_name": "bundle.tar.gz",
+  "expected_clean_shard_sha256": {
+    "bundle.tar.gz.part00": "f813fb6d7fa9237220028f84f113a3e7f2c1955e3f6cea7efd4fbd2c2940f70c",
+    "bundle.tar.gz.part01": "8a50d2b6921905ee3e0f37a307b570d297a4622c1533f7edb555f1fc136a19f4",
+    "bundle.tar.gz.part02": "7fdb7cb7fe90e4841d59ee64abe8d70dbfac35e08578b39601ac5f4fe915e7b6",
+    "bundle.tar.gz.part03": "1ba7e79dff088723a943ede28f1c0c256192a6593bb30b599733b244575f3bfd",
+    "bundle.tar.gz.xor_parity": "c088bce4fd48708e08d989d615acf7108a47d38a1aff02a050f379e2220a279e"
+  },
+  "last_shard_actual_bytes": 167,
+  "note": "part03 may contain trailing padding noise beyond last_shard_actual_bytes; zero-pad to shard_size_bytes when computing XOR parity.",
+  "parity_file": "bundle.tar.gz.xor_parity",
+  "parity_scheme": "xor_zero_padded",
+  "shard_count": 4,
+  "shard_size_bytes": 169,
+  "total_size_bytes": 674
+}
