@@ -1,6 +1,6 @@
-# M5-Bench Methodology
+# LocalSWE Methodology
 
-> **Scope.** This document specifies what M5-Bench measures, how each metric is computed, and which invariants a run must satisfy to be publishable. Metric definitions in §6 are normative. They are implemented in [`m5bench/report.py`](../m5bench/report.py), and that file is authoritative if the two ever disagree.
+> **Scope.** This document specifies what LocalSWE measures, how each metric is computed, and which invariants a run must satisfy to be publishable. Metric definitions in §6 are normative. They are implemented in [`m5bench/report.py`](../m5bench/report.py), and that file is authoritative if the two ever disagree.
 
 ---
 
@@ -12,7 +12,7 @@ Public coding-agent leaderboards report *quality* on datacenter GPUs. They leave
 2. **How many concurrent subagents can share one inference server before the KV prefix cache starts purging?** Once it purges, every turn pays a cold prefill.
 3. **How deep can the context go before the machine stops being healthy (wired-memory cap, swap, kernel panics)?**
 
-M5-Bench answers all three questions in one serialized, reproducible run per model, and reduces the results to a single **Model Card**.
+LocalSWE answers all three questions in one serialized, reproducible run per model, and reduces the results to a single **Model Card**.
 
 ## 2. Architecture overview
 
@@ -35,7 +35,7 @@ models/<id>.toml ──► oMLX server (single instance, serialized)
                         ▼
           results/<id>/*.json + hardware snapshot
                         ▼
-      m5bench report ─► Model Cards · Leaderboard · Charts · REPORT.html
+      localswe report ─► Model Cards · Leaderboard · Charts · REPORT.html
 ```
 
 ## 3. Track C: agentic quality
@@ -50,7 +50,7 @@ Each task lives in `tasks/<task_id>/` and follows the Harbor task layout used by
 - `tests/`: the verifier. It runs **after** the agent finishes, and the agent never sees it.
 - `solution/`: a reference (Oracle) solution.
 
-M5-Bench runs tasks natively on macOS (no container) so that the measurement includes the real Apple-Silicon memory system. Each trial starts from a fresh copy of the workspace.
+LocalSWE runs tasks natively on macOS (no container) so that the measurement includes the real Apple-Silicon memory system. Each trial starts from a fresh copy of the workspace.
 
 ### 3.2 Suite validity invariants (Oracle = 1, Nop = 0)
 
@@ -94,7 +94,7 @@ Passing trials are recorded as `none`. If the harness emits a failed trial with 
 
 ### 4.1 Memory model
 
-On Apple Silicon, CPU and GPU share one unified memory pool (UMA). Metal can **wire** (pin) only part of that pool. On a 64 GB M5 Pro, M5-Bench treats **50 GiB (≈ 53.7 GB)** as the Metal wired cap. It also uses a stricter **healthy threshold of 47.5 GB** peak wired. That threshold leaves headroom for the OS, the agent harness and file cache, so the machine never reaches compression, swap or a GPU-hang panic. The server-side `memory_guard_gb` (46 GB by default) is set just below that threshold.
+On Apple Silicon, CPU and GPU share one unified memory pool (UMA). Metal can **wire** (pin) only part of that pool. On a 64 GB M5 Pro, LocalSWE treats **50 GiB (≈ 53.7 GB)** as the Metal wired cap. It also uses a stricter **healthy threshold of 47.5 GB** peak wired. That threshold leaves headroom for the OS, the agent harness and file cache, so the machine never reaches compression, swap or a GPU-hang panic. The server-side `memory_guard_gb` (46 GB by default) is set just below that threshold.
 
 > Units: all `*_gb` telemetry fields use decimal GB (10⁹ bytes). The Metal cap is specified in GiB and converted (×1.0737) for plots and checks.
 
@@ -138,7 +138,7 @@ For each depth step (8K, 32K, 64K, 128K, 192K, 256K, …):
 | **Zero swap** | Σ max(0, `swap_delta_mb`) = 0 across every point and trial | Model is marked unhealthy. It is excluded from the recommendation, and its latency numbers are not trusted. |
 | **Zero panics** | Σ `panics_delta` = 0 | Model is marked `UNSAFE`. The run must be investigated before publication. |
 | **Wired ceiling** | max `peak_wired_gb` ≤ 47.5 GB | Model is marked unhealthy and excluded from the recommendation. |
-| **Single server** | Exactly one oMLX instance, runs serialized | Enforced by the harness (`m5bench doctor`). |
+| **Single server** | Exactly one oMLX instance, runs serialized | Enforced by the harness (`localswe doctor`). |
 
 ## 6. Metric definitions (normative)
 
@@ -186,9 +186,9 @@ Quality tiers: **Strong** (Pass@1 ≥ 70 %), **Capable** (≥ 50 %), **Limited**
    ```
 2. **Fill in the `[model]` table.** `id` must equal the file stem and becomes the results directory name. Set `repo_id`, `model_path`, `quant`, `bits_per_weight`, `backbone_bpw` and `architecture`. Set the runtime switches (`mtp_enabled`, `mtp_fixed_depth`, `qwen4_ple_ssd_offload`, `a8_prefill_enabled`, `turboquant_kv_enabled`) and the vendor-recommended sampling values. Optionally add `resident_weights_gb = <float>`. Otherwise put “~XX.X GB resident” in `notes` so the card reports it exactly.
 3. **Keep the cache and guard defaults** (`hot_cache_max_size = "2GB"`, `paged_ssd_cache_max_size = "40GB"`, `memory_guard_gb = 46`) unless the model's resident weights exceed about 38 GB. In that case, lower the guard so it stays below the 47.5 GB threshold.
-4. **Pre-flight:** `m5bench doctor --model models/<id>.toml`. This checks the model path, the single-server constraint, free memory, swap baseline and the hardware snapshot.
-5. **Run all tracks:** `m5bench run --model models/<id>.toml`. Results are written under `results/<id>/`.
-6. **Report:** `m5bench report`. This regenerates every card, the leaderboard, the charts and `REPORT.html` across all models.
+4. **Pre-flight:** `localswe doctor --model models/<id>.toml`. This checks the model path, the single-server constraint, free memory, swap baseline and the hardware snapshot.
+5. **Run all tracks:** `localswe run --model models/<id>.toml`. Results are written under `results/<id>/`.
+6. **Report:** `localswe report`. This regenerates every card, the leaderboard, the charts and `REPORT.html` across all models.
 7. **Gate publication:** the card's *Memory, Swap & Panic Health* table must be all PASS, and the failure taxonomy must contain no `infrastructure` failures (re-run those trials).
 
 ## 8. Reproducibility checklist

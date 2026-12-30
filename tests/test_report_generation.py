@@ -1,4 +1,4 @@
-"""Tests for m5bench.report using realistic synthetic Track A/B/C fixtures."""
+"""Tests for localswe.report using realistic synthetic Track A/B/C fixtures."""
 from __future__ import annotations
 
 import json
@@ -7,9 +7,9 @@ from pathlib import Path
 
 import pytest
 
-from m5bench import report
-from m5bench.report import generate_all_reports
-from m5bench.schema import (
+from localswe import report
+from localswe.report import generate_all_reports
+from localswe.schema import (
     AgenticTrialResult,
     ConcurrencyPoint,
     ContextPoint,

@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from m5bench.verifier import discover_tasks, run_oracle_and_nop
+from localswe.verifier import discover_tasks, run_oracle_and_nop
 
 TASKS_ROOT = Path(__file__).resolve().parents[1] / "tasks"
 ALL_TASKS = discover_tasks(TASKS_ROOT)

@@ -11,14 +11,14 @@ from typing import Any, Callable
 import httpx
 import pytest
 
-from m5bench.hardware import MemSnapshot
-from m5bench.schema import ConcurrencyPoint, ModelSpec, read_json
-from m5bench.server import LogEvents
-from m5bench.tracks import HostProbes, StreamResult, TelemetryPoller, percentile, stream_chat
-from m5bench.tracks import agentic as ag
-from m5bench.tracks import concurrency as cc
-from m5bench.tracks import context as cx
-from m5bench.verifier import discover_tasks
+from localswe.hardware import MemSnapshot
+from localswe.schema import ConcurrencyPoint, ModelSpec, read_json
+from localswe.server import LogEvents
+from localswe.tracks import HostProbes, StreamResult, TelemetryPoller, percentile, stream_chat
+from localswe.tracks import agentic as ag
+from localswe.tracks import concurrency as cc
+from localswe.tracks import context as cx
+from localswe.verifier import discover_tasks
 
 SPEC = ModelSpec(id="mock-model", repo_id="r/mock", model_path="/tmp/none")
 
@@ -447,7 +447,7 @@ def test_agentic_step_repetition_hits_max_turns(tmp_path):
 
 
 def test_classify_failure_taxonomy():
-    from m5bench.verifier import VerifierOutcome
+    from localswe.verifier import VerifierOutcome
 
     def oc(**kw: Any) -> VerifierOutcome:
         base = dict(reward=0.0, passed=False, functional_pass=False, reverse_test_pass=None, regression_pass=True,

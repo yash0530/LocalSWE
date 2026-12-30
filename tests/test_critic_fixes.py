@@ -1,17 +1,17 @@
-"""Regression tests for Critical Critic audit fixes before live M5-Bench runs."""
+"""Regression tests for Critical Critic audit fixes before live LocalSWE runs."""
 from __future__ import annotations
 
 import os
 import sys
 from pathlib import Path
 
-from m5bench.cli import build_parser
-from m5bench.report import UNHEALTHY_PRESSURE, _point_is_clean, build_bundle
-from m5bench.schema import ConcurrencyPoint, ContextPoint, ModelSpec
-from m5bench.tracks.agentic import AgenticConfig, ToolExecutor
-from m5bench.tracks.concurrency import ConcurrencyConfig
-from m5bench.tracks.context import _stopped_point
-from m5bench.verifier import Sandbox
+from localswe.cli import build_parser
+from localswe.report import UNHEALTHY_PRESSURE, _point_is_clean, build_bundle
+from localswe.schema import ConcurrencyPoint, ContextPoint, ModelSpec
+from localswe.tracks.agentic import AgenticConfig, ToolExecutor
+from localswe.tracks.concurrency import ConcurrencyConfig
+from localswe.tracks.context import _stopped_point
+from localswe.verifier import Sandbox
 
 
 def test_stopped_point_does_not_leak_projected_wired(tmp_path: Path) -> None:
@@ -141,7 +141,7 @@ def test_doctor_accepts_model_flag_and_configs_have_wired_guard() -> None:
 
 
 def test_sandbox_env_prepends_venv_and_agent_bash_strips_m5_vars(tmp_path: Path) -> None:
-    from m5bench.schema import TaskSpec
+    from localswe.schema import TaskSpec
 
     task = TaskSpec(
         task_id="t0",

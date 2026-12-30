@@ -8,8 +8,8 @@ from pathlib import Path
 
 import pytest
 
-from m5bench import cli, hardware
-from m5bench.hardware import (
+from localswe import cli, hardware
+from localswe.hardware import (
     HostHealthError,
     HostHealthWarning,
     MemSnapshot,
@@ -20,9 +20,9 @@ from m5bench.hardware import (
     parse_swapusage,
     parse_vm_stat,
 )
-from m5bench.parity import check_parity
-from m5bench.schema import ModelSpec, read_json, write_json
-from m5bench.server import (
+from localswe.parity import check_parity
+from localswe.schema import ModelSpec, read_json, write_json
+from localswe.server import (
     OMLXServerManager,
     build_model_settings,
     cache_counters_from_stats,
@@ -33,7 +33,7 @@ from m5bench.server import (
     parse_log_events,
     pressure_from_activity,
 )
-from m5bench.verifier import create_sandbox, discover_tasks, run_nop, run_oracle, run_oracle_and_nop, verify
+from localswe.verifier import create_sandbox, discover_tasks, run_nop, run_oracle, run_oracle_and_nop, verify
 
 REPO = Path(__file__).resolve().parents[1]
 

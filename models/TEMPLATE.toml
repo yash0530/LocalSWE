@@ -1,6 +1,6 @@
 # Copy this file to models/<new-model>.toml and run:
-#   m5bench doctor --model models/<new-model>.toml
-#   m5bench run --model models/<new-model>.toml
+#   localswe doctor --model models/<new-model>.toml
+#   localswe run --model models/<new-model>.toml
 
 [model]
 id = "new-model-id"

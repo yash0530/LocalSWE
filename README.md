@@ -1,101 +1,90 @@
-# M5-Bench
+# LocalSWE
 
-**An Apple-Silicon benchmark for local coding agents. It measures quantization fidelity, verified multi-turn agentic coding reliability, and how many subagents and how much context your Mac can sustain before it degrades.**
+**A real-world local coding-agent benchmark for Apple Silicon. It evaluates open-weight models inside the real Claude Code CLI (`claude -p`) with unlimited turns, zero-contamination systems tasks, and low-level unified-memory / KV-cache / NVMe SSD telemetry.**
 
-M5-Bench combines a Terminal-Bench 2.0–style task suite (with FrontierCode 2.0 blocking scope and reverse-test verification) with low-level `oMLX` telemetry: KV-cache purges, NVMe SSD spillover, wired GPU memory, logit KL divergence, swap, and kernel panics. Each model gets one publishable **Model Card**, and the reporter answers one question: *which configuration should I run on this machine?*
-
-> **New — `LocalSWE` (25-Task Real Claude Code Benchmark, `1,089` Hidden Tests):**
-> Both Qwen4-35B-A3B and Muse-Glimmer-1.5-30B nearly saturated the legacy 40-task suite below (`95–96%` functional pass). **`LocalSWE`** (`tasks_localswe/` → `tasks_frontier_v2/`) replaces it with `25` zero-contamination systems/compilers/security/large-repo tasks run **100% inside the real Claude Code CLI (`claude -p`)** with unlimited turns (`--max-turns 0`), NOP-normalized partial scoring, task-clustered 95% CIs, subagent-push A/Bs, and Brave Search web A/Bs.
-> Read the living plain-English paper: **[`LOCALSWE_PAPER.md`](LOCALSWE_PAPER.md)** · Live leaderboard: **[`results_localswe/LEADERBOARD.md`](results_localswe/LEADERBOARD.md)** · Runner: **[`scripts/run_frontier_claude_code.py`](scripts/run_frontier_claude_code.py)**.
-> *(Legacy `v2.0.0` status preserved below: 4-quant `Qwen4-35B-A3B` sweep on `oMLX`, `40×2 = 320` trials, [`PAPER.md`](PAPER.md), [`results/LEADERBOARD.md`](results/LEADERBOARD.md).)*
+> **Read the living paper:** **[`PAPER.md`](PAPER.md)** · **Live leaderboard:** **[`results_localswe/LEADERBOARD.md`](results_localswe/LEADERBOARD.md)** · **Task suite:** **[`tasks_localswe/`](tasks_localswe/)** · **Runner:** **[`scripts/run_localswe_claude_code.py`](scripts/run_localswe_claude_code.py)**
+>
+> *Status:* The **25-task `LocalSWE` suite** (`1,089` hidden tests) and **Apple M5 Pro hardware / Splash `1.9.2` / SSD-swarm sweeps** are complete (`0` kernel panics, `0.0 MB` swap). The **11-arm real Claude Code CLI evaluation** comparing Qwen4-35B-A3B and Meta's Muse-Glimmer-1.5-30B is actively running serially. *(The earlier 40-task legacy study is archived at [`docs/LEGACY_40TASK_PAPER.md`](docs/LEGACY_40TASK_PAPER.md).)*
 
 ---
 
-## Why M5-Bench?
+## Why LocalSWE?
 
-Existing coding-agent leaderboards measure quality on datacenter GPUs. On a 64 GB unified-memory Mac, quality is coupled directly to memory geometry:
+Most local LLM leaderboards measure single-turn answers on datacenter GPUs or toy 5-tool loops. When we tested our earlier 40-task suite, both Qwen4-35B-A3B and Muse-Glimmer-1.5-30B nearly saturated it (`88.8–96.2%` functional pass, `16/40` tasks solved `12/12` times), while hard turn caps penalized deeper `xhigh` reasoning.
 
-- **Quantization trades bitwidth against KV headroom and speed.** `oQ4e`–`oQ8e` differ in next-token logit KL *and* in resident weight size (`22.4`–`39.0 GB`) and decode throughput (`91.6` → `76.2 tok/s`).
-- **Concurrency & SSD spillover are bounded by live GPU KV.** Parallel subagents hold non-deduplicated in-flight KV tensors (`Track A`), while `8` independent turn-taking sessions overflow an `8 GB` hot RAM cache and rely on NVMe SSD KV spillover (`Track D`).
-- **Context depth is bounded by the Metal wired cap.** Close to macOS's `iogpu.wired_limit_mb` ceiling (`53,248 MiB = 52.0 GiB`, `49.0 GB` healthy threshold), models hit `soft`/`hard` pressure, swap, or kernel panics.
+**LocalSWE** fixes that permanently:
 
-M5-Bench measures all five dimensions serially on bare-metal macOS and enforces **zero kernel panic / pressure-aware swap** invariants.
+- **Real coding harness — no toy loops:** Every trial executes inside **`claude -p`** (Claude Code CLI) with real bash/file editing, context compaction, optional parallel subagents (`Agent` tool), and optional Brave Search web tools — pinned cleanly to your local server via `llm-proxy.mjs`, or pointed at cloud **`claude-opus-5-6 --effort high`** for a direct apples-to-apples frontier comparison.
+- **No artificial turn caps:** Unlimited turns (`--max-turns 0`) with a `4-hour` timeout per trial, so models are scored on engineering capability rather than running out of moves.
+- **25 fresh, zero-contamination tasks (`1,089` hidden tests):** Spanning distributed consensus, compilers/VMs, wire protocols, SAT/optimization solvers, large-repo debugging, and security forensics. Every task passed a 5-critic audit and verified **Oracle = 1.0 / NOP = 0.0** across 3× determinism checks.
+- **Honest statistics:** Strict `Pass@1` with **task-clustered bootstrap 95% CIs (`B=10,000`)**, `Pass^2`, `Pass@2`, **NOP-normalized partial gain** `(s - s_nop) / (1 - s_nop)`, and **exact task-level two-sided sign tests**.
+- **Full Apple Silicon hardware telemetry:** Live wired-GPU memory guardrails, warm TTFT, prefill/decode throughput, KV-cache hit ratios, swap deltas, and kernel-panic checks.
 
-## Architecture
+## Task Suite (`tasks_localswe/` — `25` Tasks, `1,089` Hidden Tests)
 
-| Track | What it measures | Key outputs |
-|---|---|---|
-| **A: Concurrency & Cache-Purge** | Sweeps `N ∈ {1,2,3,4,6,8}` concurrent subagents × `2GB`/`8GB` hot cache on a `19,473`-token shared prefix. | `max_subagents_no_purge` (`2GB` / `8GB`) |
-| **B: Context Health (`52 GiB`)** | Sweeps `64K` → `358K+` with 3-needle recall, cold prefill, warm decode retention, and `49.0 GB` wired guard. | `max_healthy_ctx_tokens` |
-| **Q: Quantization Fidelity** | `40` greedy (`T=0.0`, `seed=42`) exact-match prompts (`code`, `math`, `multihop`, `schema`) + `20` logit probes (`top_logprobs=20`). | `exact_match_rate`, `kl_vs_ref`, `top1_agreement` |
-| **C: Agentic Quality (`40×2`)** | `40` Harbor-format tasks across `10` categories (`2` trials each, `900s`, `40` turns, `24,576` tok/turn, length-truncation recovery). | `Pass@1` (+ bootstrap CI), `Pass^2`, `Pass@2`, taxonomy |
-| **D: Joint `N × Ctx` & SSD Spill** | Burst shared-prefix (`N ∈ {2,4,8} × 32K..256K`) + Staggered `N=8` independent sessions (`M ∈ {1,2}`) under `8GB` hot + `80GB` SSD cache. | Operating zones (`hot_ram`..`unsafe`), R2 SSD TTFT |
+| Pillar | Tasks | Examples |
+|---|---:|---|
+| **Distributed & DB** | 5 | Raft safety (`01`), MVCC/SSI (`02`), SWIM gossip (`13`), correlated SQL engine (`15`), clock-skew rate limiter (`25`) |
+| **Compilers, PL & VMs** | 5 | Hindley-Milner let-poly (`03`), B+ tree crash WAL (`04`), bytecode VM + GC (`10`), SSA regalloc (`14`), WASM interpreter (`16`) |
+| **Automata & Protocols** | 5 | Linear-time regex (`05`), HTTP/2 HPACK mux (`06`), 3-way git merge (`09`), TLS 1.3 handshake (`17`), binary wire fuzzer (`23`) |
+| **Reasoning & Optim.** | 6 | CDCL SAT (`07`), work-stealing DAG (`08`), Merkle build graph (`11`), CRDT cursor (`12`), min-cost max-flow (`18`), PubGrub solver (`24`) |
+| **Large-Repo & Security** | 4 | Billing ledger audit (`19`), event-broker replay (`20`), sandbox policy differential (`21`), forensic corrupt Git/SQLite pack (`22`) |
 
-Full definitions are in [`docs/METHODOLOGY.md`](docs/METHODOLOGY.md).
-
-## Headline `v2.0.0` Results (Apple M5 Pro, 64 GB UMA, `52.0 GiB` Metal Cap)
-
-| # | Model | Pass@1 (`80` trials) | Tasks (Any-2) | `Pass^2` | Greedy Q | KL vs `oQ8e` | Warm TTFT p50 | Decode tok/s | Peak Wired | Max Subagents (`2G`/`8G`) | Healthy Ctx (`52 GiB`) | Health |
-|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| 1 | **`qwen4-35b-a3b-oq4e`** | **76.2%** (`61/80`) | `36/40` | `62.5%` | `95.0%` (`38/40`) | `0.3212` | `0.48 s` | `91.6` | `44.7 GB` | `6` / `8` | **`300K`** | `OK` |
-| 2 | **`qwen4-35b-a3b-oq6e`** | **76.2%** (`61/80`) | `34/40` | **67.5%** | `95.0%` (`38/40`) | **0.0460** | `0.55 s` | `84.3` | `48.1 GB` | `6` / `6` | `256K` | `OK` |
-| 3 | **`qwen4-35b-a3b-oq5e`** | `75.0%` (`60/80`) | `36/40` | `60.0%` | **97.5%** (`39/40`) | `0.0927` | `0.52 s` | `87.9` | **44.2 GB** | `6` / `8` | `256K` | `OK` |
-| 4 | **`qwen4-35b-a3b-oq8e`** | `66.2%` (`53/80`) | `31/40` | `55.0%` | **97.5%** (`39/40`) | `0.0000` | `0.60 s` | `76.2` | `48.0 GB` | `1` / `1` | `64K` | `OK` |
-
-- **Recommended Daily Driver:** `qwen4-35b-a3b-oq4e` (`oQ4e-mtp`, `4.958 bpw`, `22.40 GB` weights, `Quality/GB = 1.705`) with `hot_cache_max_size = "8GB"`, `paged_ssd_cache_max_size = "80GB"`, `memory_guard_gb = 46`, context `<= 300K` (`<= 256K` for optimal decode speed).
-- **Leanest / Fastest-Solve Alternative:** `qwen4-35b-a3b-oq5e` (`44.19 GB` peak wired, `154.5 s` median solve wall, `10.87` solved tasks/hr, `0.0927` KL).
-
-## Quick start
+## Quick Start
 
 ```bash
-git clone https://github.com/yash0530/M5-Bench.git
-cd M5-Bench
+git clone https://github.com/yash0530/LocalSWE.git
+cd LocalSWE
 python3.12 -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
 
-# 1. Pre-flight: hardware snapshot, single-server check, memory/swap baseline
-m5bench doctor --model models/qwen4-35b-a3b-oq4e.toml
+# 1. Run a local model arm through real Claude Code CLI + Splash 1.9.2
+.venv/bin/python3 scripts/run_localswe_claude_code.py \
+  --mode local-splash \
+  --prompt-style standard \
+  --arm-name my-local-arm \
+  --results-dir ./results_localswe_runs \
+  --effort xhigh \
+  --trials 2 \
+  --max-turns 0 \
+  --timeout-s 14400 \
+  --hard-stop-wired-gb 49.0 \
+  --resume
 
-# 2. Run Tracks A, B, C, Q, D for a model (with checkpoint/resume)
-m5bench run --model models/qwen4-35b-a3b-oq4e.toml --reasoning-effort high --timeout-override 900 --max-turns-override 40 --trials 2 --resume
+# 2. Run the frontier reference (requires `claude auth login`)
+.venv/bin/python3 scripts/run_localswe_claude_code.py \
+  --mode cloud-opus \
+  --cloud-model claude-opus-5-6 \
+  --effort high \
+  --prompt-style standard \
+  --arm-name claude-opus-5-6-high-cc \
+  --results-dir ./results_localswe_runs \
+  --trials 2 \
+  --max-turns 0 \
+  --timeout-s 14400 \
+  --resume
 
-# 3. Validate parity and build Model Cards, LEADERBOARD.md, 6 charts, and REPORT.html
-m5bench validate --results results --models qwen4-35b-a3b-oq4e,qwen4-35b-a3b-oq5e,qwen4-35b-a3b-oq6e,qwen4-35b-a3b-oq8e
-m5bench report --models-dir models --results-dir results
+# 3. Generate the statistically valid LocalSWE leaderboard
+.venv/bin/python3 scripts/localswe_report.py --results-dir ./results_localswe_runs
 ```
 
-## Task suite (`40` tasks across `10` categories)
+## Hardware & Engine Snapshot (Apple M5 Pro 64 GB, Splash `1.9.2`)
 
-Every task satisfies the **Oracle = 1 / Nop = 0** invariant (`40/40` verified):
+Full details and charts are in **[`PAPER.md`](PAPER.md)**.
 
-| Category | Tasks | Exercises |
-|---|---:|---|
-| `algo_precision` | 4 | Exact sweep-line intervals, Bellman-Ford negative cycles, Decimal orderbook, Thompson NFA regex |
-| `bugfix_reverse` | 4 | Reproduce & fix bugs + reverse-classical regression tests failing on base |
-| `concurrency_races` | 4 | Lock-ordering deadlock, async singleflight cancellation, token-bucket clock skew, actor backpressure |
-| `long_context_debug` | 4 | Cross-file debugging across 18K–28K token multi-module repositories |
-| `multi_hop_synthesis` | 4 | Cross-spec IAM policy chains, FX routing graphs, feature-flag precedence, distributed fencing |
-| `patch_scope` | 4 | Tight surgical fixes/features under strict git-diff scope blockers and protected files |
-| `security_hardening` | 4 | JWT alg confusion, archive zip-slip, SSRF URL canonicalizer, parameterized SQLite builder |
-| `spec_synthesis` | 4 | Greenfield RFC/protocol synthesis: cron+`zoneinfo` DST, LSM-tree WAL/compactor, RFC 9111 HTTP cache, LWW+RGA CRDT |
-| `terminal_ops` | 4 | Broken build matrices, `git bisect` archaeology, log stream pipelines, SQLite WAL recovery |
-| `tool_restraint` | 4 | Multi-tool precision, exact JSON/CLI contracts, and strict negative-constraint adherence |
+- **Prefill (`64K`):** Qwen4-35B-A3B `oQ6e` **`4,491 tok/s`** (`+82%` over Splash `1.7.8`) vs Muse-Glimmer-1.5-30B `INT4-Q4_K` **`868 tok/s`**.
+- **Warm TTFT (`64K`):** Splash `1.9.2` **`57 ms`** (Qwen4) / **`168 ms`** (Muse INT4) — **`6.2–8.3×` faster** than `oMLX 0.8.10`.
+- **Long Context (`3/3` recall, `0.0 MB` swap):** Qwen4 `oQ6e` **`610K` tokens** in `2.6 min` (`3,981 tok/s`, `39.79 GB` wired); Muse `INT4` **`512K` tokens** in `24.1 min` (`355 tok/s`, `30.06 GB` wired).
+- **Real `0%`-Shared Multi-Agent + `64 GB` SSD Spillover:** Qwen4 `oQ6e` and Muse `Q8_0` both pass **`A=16/16 · B=12/12 · C=3/3`** (`0` panics, `0.0 MB` swap, `43.1–43.2 GB` peak wired).
 
-## Results & Artifacts
+## Legacy `localswe` CLI & 40-Task Telemetry Suite
 
-| Artifact | Description |
-|---|---|
-| [`results/LEADERBOARD.md`](results/LEADERBOARD.md) | Cross-model ranking and **Recommended Config on M5 Pro 64 GB** |
-| `results/cards/<model_id>.md` | Per-model Model Card across Tracks A, B, Q, C, and D |
-| `results/charts/*.png / *.svg` | 6 charts: Pareto, Concurrency/Cache-Purge, Context Envelope, Failure Taxonomy, Track Q Fidelity & `Pass^k`, Track D Joint Envelope |
-| `results/REPORT.html` | Self-contained HTML report with all 6 embedded charts |
-| [`PAPER.md`](PAPER.md) / [`docs/paper.tex`](docs/paper.tex) | Full `v2.0.0` empirical study |
+The underlying Python package (`localswe`, formerly `m5bench`) retains the full 5-track hardware & oMLX telemetry suite (`localswe doctor`, `localswe run`, `localswe validate`, `localswe report`) and the archived 40-task results in [`results/LEADERBOARD.md`](results/LEADERBOARD.md) and [`docs/LEGACY_40TASK_PAPER.md`](docs/LEGACY_40TASK_PAPER.md).
 
-## Running the tests
+## Running Tests
 
 ```bash
-.venv/bin/pytest -v
-.venv/bin/m5bench verify-tasks -v
+.venv/bin/pytest -v -k "not test_all_tasks_oracle_nop"
 ```
 
 ## License

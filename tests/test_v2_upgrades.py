@@ -1,4 +1,4 @@
-"""Tests for M5-Bench v2.0 upgrades: length-truncation recovery, Track Q fidelity, KL divergence, and Pass^k reporting."""
+"""Tests for LocalSWE v2.0 upgrades: length-truncation recovery, Track Q fidelity, KL divergence, and Pass^k reporting."""
 from __future__ import annotations
 
 import asyncio
@@ -9,27 +9,27 @@ from typing import Any
 import httpx
 import pytest
 
-from m5bench.hardware import MemSnapshot
-from m5bench.parity import check_parity
-from m5bench.report import CHART_NAMES, ENVELOPE_CHART_NAME, generate_all_reports
-from m5bench.schema import AgenticTrialResult, EnvelopePoint, ModelSpec, TaskSpec, write_json
-from m5bench.server import LogEvents, parse_log_events
-from m5bench.tracks import HostProbes
-from m5bench.tracks import agentic as ag
-from m5bench.tracks.envelope import (
+from localswe.hardware import MemSnapshot
+from localswe.parity import check_parity
+from localswe.report import CHART_NAMES, ENVELOPE_CHART_NAME, generate_all_reports
+from localswe.schema import AgenticTrialResult, EnvelopePoint, ModelSpec, TaskSpec, write_json
+from localswe.server import LogEvents, parse_log_events
+from localswe.tracks import HostProbes
+from localswe.tracks import agentic as ag
+from localswe.tracks.envelope import (
     EnvelopeConfig,
     build_independent_prompt,
     run_envelope_suite,
     run_envelope_track,
 )
-from m5bench.tracks.fidelity import (
+from localswe.tracks.fidelity import (
     FidelityConfig,
     FidelityTask,
     _exact_norm,
     compute_kl_vs_reference,
     run_fidelity_suite,
 )
-from m5bench.verifier import VerifierOutcome
+from localswe.verifier import VerifierOutcome
 
 SPEC = ModelSpec(id="mock-quant", repo_id="r/mock", model_path="/tmp/none", quant="oQ4e", bits_per_weight=4.5)
 
@@ -681,7 +681,7 @@ def test_envelope_parity_and_6th_chart_report(tmp_path: Path) -> None:
 
 
 def test_envelope_cli_and_throttled_zone(tmp_path: Path) -> None:
-    from m5bench.cli import build_parser
+    from localswe.cli import build_parser
 
     ns = build_parser().parse_args(["envelope", "--model", "qwen4-35b-a3b-oq4e", "--contexts", "32k,64k"])
     assert ns.cmd == "envelope" and ns.contexts == "32k,64k"
@@ -734,9 +734,9 @@ def test_envelope_cli_and_throttled_zone(tmp_path: Path) -> None:
 
 
 def test_detect_wired_limits_and_context_auto_resolution(monkeypatch: pytest.MonkeyPatch) -> None:
-    from m5bench import hardware as hw
-    from m5bench.cli import build_parser
-    from m5bench.tracks import context as cx
+    from localswe import hardware as hw
+    from localswe.cli import build_parser
+    from localswe.tracks import context as cx
 
     assert 358_400 in cx.DEFAULT_DEPTHS and 409_600 in cx.DEFAULT_DEPTHS
     assert cx.ContextConfig().hard_stop_wired_gb is None
@@ -823,8 +823,8 @@ def test_detect_wired_limits_and_context_auto_resolution(monkeypatch: pytest.Mon
 
 
 def test_report_adapts_wired_thresholds_for_52_gib(tmp_path: Path) -> None:
-    from m5bench.report import _effective_wired_limits, build_bundle
-    from m5bench.schema import ContextPoint
+    from localswe.report import _effective_wired_limits, build_bundle
+    from localswe.schema import ContextPoint
 
     assert _effective_wired_limits(None) == (50.0, 47.5)
     assert _effective_wired_limits({"iogpu_wired_limit_mb": 51200}) == (50.0, 47.5)
@@ -868,7 +868,7 @@ def test_report_adapts_wired_thresholds_for_52_gib(tmp_path: Path) -> None:
 
 
 def test_track_d_boundary_swap_is_warning_and_sweep2_continues(tmp_path: Path) -> None:
-    from m5bench.report import build_bundle
+    from localswe.report import build_bundle
 
     # 1. Parity + Report: deliberate Track D boundary swap stop (866 MB) is a parity warning and keeps healthy=True
     #    when healthy Track D cells also exist.

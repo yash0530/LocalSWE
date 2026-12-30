@@ -1,4 +1,4 @@
-# M5-Bench Progress & Milestone Log
+# LocalSWE Progress & Milestone Log
 
 | Milestone | Scope | Key Verification | Status |
 |---|---|---|---|

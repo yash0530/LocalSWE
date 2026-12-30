@@ -9,5 +9,5 @@ _Last updated: 2026-12-30. Hardware: Apple M5 Pro (`Mac17,8`), `64.0 GB` unified
 - **Arms 8–9 (Part B — Offline Push Harder + Subagents):** Queued serially.
 - **Arms 10–11 (Part C — Brave Web-Enabled A/B):** Queued serially.
 
-This file is automatically replaced by `scripts/frontier_report.py` output after each completed arm and milestone.
-Read the full companion paper in **[`../LOCALSWE_PAPER.md`](../LOCALSWE_PAPER.md)**.
+This file is automatically replaced by `scripts/localswe_report.py` output after each completed arm and milestone.
+Read the full companion paper in **[`../PAPER.md`](../PAPER.md)**.

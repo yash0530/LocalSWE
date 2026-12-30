@@ -3,9 +3,9 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "m5bench"
+name = "localswe"
 version = "0.1.0"
-description = "Publishable Apple-Silicon (M5) benchmark suite combining Terminal-Bench 2.0 & FrontierCode verification with oMLX KV/concurrency/health telemetry."
+description = "LocalSWE — Apple Silicon local coding-agent benchmark (25-task real Claude Code suite + hardware/KV/SSD telemetry)."
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
@@ -18,10 +18,10 @@ dependencies = [
 dev = ["pytest>=8.0"]
 
 [project.scripts]
-m5bench = "m5bench.cli:main"
+localswe = "localswe.cli:main"
 
 [tool.setuptools.packages.find]
-include = ["m5bench*"]
+include = ["localswe*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
