@@ -146,8 +146,8 @@ Live leaderboard tracked at [`results_localswe/LEADERBOARD.md`](results_localswe
 |---|---:|---:|---:|---:|---:|---:|---:|---|
 | **`claude-opus-5-6-high-cc`** | `25` | **`88.0%`** (`22/25`) `[72.0, 100.0]` | `99.2%` | **`99.0%`** | `9.0` | `0.0` | `0MB / 0` | Complete (`1,084/1,089` tests) |
 | **`qwen4-oq6e-xhigh-cc`** | `25` | **`36.0%`** (`9/25`) `[16.0, 56.0]` | `93.4%` | **`88.5%`** | `70.0` | `0.2` | `568MB / 0` | Complete (`100%` Large-Repo & Sec.) |
-| `qwen4-ud-q4km-xhigh-cc` | — | — | — | — | — | — | — | Launching |
-| `muse-int4-xhigh-cc`, `muse-q8-xhigh-cc` *(+ cond. `muse-ud-q6`)* | — | — | — | — | — | — | — | Queued |
+| **`qwen4-ud-q4km-xhigh-cc`** | `25` | **`36.0%`** (`9/25`) `[16.0, 56.0]` | `90.7%` | **`76.1%`** | `109.0` | `0.4` | `1836MB / 0` | Complete (higher variance) |
+| `muse-int4-xhigh-cc`, `muse-q8-xhigh-cc` *(+ cond. `muse-ud-q6`)* | — | — | — | — | — | — | — | Smoke probe / launching |
 | `qwen4-oq6e-xhigh-cc-subagents`, `muse-best-xhigh-cc-subagents` | — | — | — | — | — | — | — | Queued |
 | `qwen4-oq6e-xhigh-cc-web`, `muse-best-xhigh-cc-web` | — | — | — | — | — | — | — | Queued |
 

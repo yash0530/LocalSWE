@@ -143,6 +143,79 @@
           "norm_gain_pct": 100.0
         }
       }
+    },
+    {
+      "arm": "qwen4-ud-q4km-xhigh-cc",
+      "trials": 25,
+      "tasks": 25,
+      "passed": 9,
+      "pass1_pct": 36.0,
+      "pass1_ci95": [
+        16.0,
+        56.0
+      ],
+      "pass2_pct": null,
+      "pass_at2_pct": null,
+      "mean_partial_pct": 90.7,
+      "norm_gain_pct": 76.1,
+      "wall_h": 23.19,
+      "solved_per_hr": 0.39,
+      "decode_tps_med": 113.1,
+      "med_turns": 109,
+      "med_comp_tok_passed": 148114,
+      "med_reasoning_tok_all": 0,
+      "schema_errors": 0,
+      "step_repetitions": 0,
+      "length_truncations": 0,
+      "failure_classes": {
+        "verification": 15,
+        "coherence": 1
+      },
+      "fail_statuses": {
+        "finished": 16
+      },
+      "peak_wired_gb": 43.44,
+      "max_swap_mb": 1835.8,
+      "panics": 0,
+      "mean_subs": 0.4,
+      "web_calls_mean": 0,
+      "pillars": {
+        "Distributed & DB": {
+          "passed": 2,
+          "total": 5,
+          "pass1_pct": 40.0,
+          "mean_partial_pct": 96.8,
+          "norm_gain_pct": 96.6
+        },
+        "Compilers, PL & VMs": {
+          "passed": 2,
+          "total": 5,
+          "pass1_pct": 40.0,
+          "mean_partial_pct": 78.4,
+          "norm_gain_pct": 74.1
+        },
+        "Automata & Protocols": {
+          "passed": 0,
+          "total": 5,
+          "pass1_pct": 0.0,
+          "mean_partial_pct": 84.5,
+          "norm_gain_pct": 17.6
+        },
+        "Reasoning & Optim.": {
+          "passed": 2,
+          "total": 6,
+          "pass1_pct": 33.3,
+          "mean_partial_pct": 95.2,
+          "norm_gain_pct": 93.6
+        },
+        "Large-Repo & Security": {
+          "passed": 3,
+          "total": 4,
+          "pass1_pct": 75.0,
+          "mean_partial_pct": 99.7,
+          "norm_gain_pct": 99.6
+        }
+      }
     }
   ],
   "pairs": [
@@ -163,6 +236,25 @@
       "norm_gain_delta_ci95": [
         -19.2,
         -3.6
+      ]
+    },
+    {
+      "a": "qwen4-ud-q4km-xhigh-cc",
+      "b": "claude-opus-5-6-high-cc",
+      "paired_tasks": 25,
+      "a_wins": 1,
+      "b_wins": 14,
+      "ties": 10,
+      "task_sign_p": 0.001,
+      "pass1_delta_pts": -52.0,
+      "pass1_delta_ci95": [
+        -72.0,
+        -28.0
+      ],
+      "norm_gain_delta_pts": -22.9,
+      "norm_gain_delta_ci95": [
+        -56.6,
+        -2.9
       ]
     }
   ]
