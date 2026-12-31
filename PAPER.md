@@ -33,7 +33,7 @@ Standard local LLM benchmarks fail to reflect real agentic coding on Apple Silic
 | Subagent routing | All `Agent` tool calls pinned to `:8790` | Same `claude-opus-5-6` model |
 | Turn limit | `--max-turns 0` (unlimited) | `--max-turns 0` (unlimited) |
 | Per-trial timeout | `14,400 s` (`4 h`) | `14,400 s` (`4 h`) |
-| Trials per task | `2` (`50` trials/arm) | `2` (`50` trials/arm) |
+| Trials per task | `1` (`25` tasks/arm, `--workers 2`; optional `t1` rerun on winners) | `1`–`2` |
 | Sandbox | Isolated `mktemp` workspace + pristine copy + git baseline commit | Identical |
 | Protected paths | Byte-for-byte check (`cmp -s`) on `tests/test_smoke.py` | Identical |
 | Memory watchdog | `2 s` wired-RAM polling, hard abort at `49.0 GB` (`52.0 GiB` cap) | N/A |
@@ -69,13 +69,13 @@ Raw hidden-test pass rates distort difficulty across tasks with unequal starter-
 
 ---
 
-## 4. Experimental Design (9 Local `xhigh` Arms + Frontier Reference)
+## 4. Experimental Design (8 Adaptive `xhigh` Arms + Frontier Reference)
 
-Each local arm executes `25 × 2 = 50` unlimited-turn trials on Splash `1.9.2` + DFlash2 at **`--effort xhigh`** (`T = 1.0`, `top_p = 0.95`, `min_p = 0.0`; `top_k = 20` for Qwen4, `top_k = 64` for Muse; Muse runs `--language-only` with `dflash2-int4` draft):
+Each local arm executes `25 × 1 = 25` unlimited-turn trials (`--workers 2`, Splash `1.9.2` + DFlash2 continuous batching) at **`--effort xhigh`** (`T = 1.0`, `top_p = 0.95`, `min_p = 0.0`; `top_k = 20` for Qwen4, `top_k = 64` for Muse; Muse runs `--language-only` with `dflash2-int4` draft):
 
 | Part | Prompt & Tools | Arms | Research Question |
 |---|---|---|---|
-| **Part A (`5` arms)** | Offline, `standard` | `qwen4-oq6e-xhigh-cc`, `qwen4-ud-q4km-xhigh-cc`, `muse-int4-xhigh-cc`, `muse-ud-q6-xhigh-cc`, `muse-q8-xhigh-cc` | Best architecture and quantization at `xhigh` effort for hard coding. |
+| **Part A (`4` + `1` cond.)** | Offline, `standard` | `qwen4-oq6e-xhigh-cc`, `qwen4-ud-q4km-xhigh-cc`, `muse-int4-xhigh-cc`, `muse-q8-xhigh-cc` *(+ `muse-ud-q6-xhigh-cc` if `Q8_0` beats `INT4` by ≥2 tasks)* | Best architecture and quantization at `xhigh` effort for hard coding. |
 | **Part B (`2` arms)** | Offline, `push-subagents` | `qwen4-oq6e-xhigh-cc-subagents`, `muse-best-xhigh-cc-subagents` | Net accuracy gain (and token cost) of explicit parallel subagent delegation (`Agent` tool). |
 | **Part C (`2` arms)** | Brave Search (`--allow-web`) | `qwen4-oq6e-xhigh-cc-web`, `muse-best-xhigh-cc-web` | Effect of live web search on solve rate, tool efficiency, and shortcutting. |
 | **Reference (`1` arm)** | Cloud, `standard` | `claude-opus-5-6-high-cc` | Direct gap between top local 30B–35B weights and a frontier model. |
@@ -144,10 +144,10 @@ Live leaderboard tracked at [`results_localswe/LEADERBOARD.md`](results_localswe
 
 | # | Arm | Part | Status |
 |---:|---|---|---|
-| 1 | `qwen4-oq6e-xhigh-cc` | Part A (Standard) | Running |
-| 2–5 | `qwen4-ud-q4km-xhigh-cc`, `muse-int4-xhigh-cc`, `muse-ud-q6-xhigh-cc`, `muse-q8-xhigh-cc` | Part A (Standard) | Queued |
-| 6–7 | `qwen4-oq6e-xhigh-cc-subagents`, `muse-best-xhigh-cc-subagents` | Part B (Push + Subagents) | Queued |
-| 8–9 | `qwen4-oq6e-xhigh-cc-web`, `muse-best-xhigh-cc-web` | Part C (Brave Web A/B) | Queued |
+| 1 | `qwen4-oq6e-xhigh-cc` | Part A (Standard) | Running (`5/25` done, `--workers 2`) |
+| 2–4 (+1 cond.) | `qwen4-ud-q4km-xhigh-cc`, `muse-int4-xhigh-cc`, `muse-q8-xhigh-cc` *(+ `muse-ud-q6-xhigh-cc` if `Q8_0` − `INT4` ≥ 2)* | Part A (Standard) | Queued |
+| 5–6 | `qwen4-oq6e-xhigh-cc-subagents`, `muse-best-xhigh-cc-subagents` | Part B (Push + Subagents) | Queued |
+| 7–8 | `qwen4-oq6e-xhigh-cc-web`, `muse-best-xhigh-cc-web` | Part C (Brave Web A/B) | Queued |
 
 ---
 

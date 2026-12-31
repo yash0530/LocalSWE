@@ -15,6 +15,7 @@ per-trial `subagent_stats` tracking.
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import json
 import os
 import re
@@ -220,7 +221,8 @@ def main() -> int:
     ap.add_argument("--tasks", default=str(REPO_ROOT / "tasks_localswe"))
     ap.add_argument("--task-ids", default=None, help="Optional comma-separated task short IDs")
     ap.add_argument("--prompt-style", default="standard", choices=["standard", "push-subagents"])
-    ap.add_argument("--trials", type=int, default=2)
+    ap.add_argument("--trials", type=int, default=1)
+    ap.add_argument("--workers", type=int, default=1, help="Parallel Claude Code workers against Splash")
     ap.add_argument("--max-turns", type=int, default=0, help="0 = unlimited turns (default)")
     ap.add_argument("--timeout-s", type=int, default=14400)
     ap.add_argument("--hard-stop-wired-gb", type=float, default=49.0)
@@ -253,7 +255,8 @@ def main() -> int:
                 results = loaded
         except Exception:
             results = []
-    done = {(r.get("task_id"), int(r.get("trial_idx", 0))) for r in results}
+    workers = max(1, int(args.workers))
+    done = {(str(r.get("task_id", "")).split("/")[-1], int(r.get("trial_idx", 0))) for r in results}
     if done:
         print(f"[cc-frontier] resuming with {len(done)} completed trial(s) from {out_path}", flush=True)
 
@@ -261,160 +264,161 @@ def main() -> int:
     env = _build_env(args.mode, args.proxy_url, args.max_ctx, args.local_model_alias)
     splash_log = Path(args.splash_log) if args.splash_log else None
     proxy_log = Path(args.proxy_log) if args.proxy_log else None
+    write_lock = threading.Lock()
+    abort_evt = threading.Event()
+    abort_code = {"code": 0}
 
-    for task in tasks:
-        for trial_idx in range(args.trials):
-            key = (task.task_id, trial_idx)
-            if key in done:
-                continue
+    def _run_one_trial(task: Any, trial_idx: int) -> int:
+        if abort_evt.is_set():
+            return abort_code["code"]
+        sb = create_sandbox(task, keep=args.keep_sandboxes)
+        prompt = _build_prompt(task.instruction, args.prompt_style)
+        cmd = [
+            "claude", "-p", prompt,
+            "--permission-mode", "bypassPermissions",
+            "--strict-mcp-config",
+            "--disable-slash-commands",
+            "--no-session-persistence",
+            "--output-format", "json",
+        ]
+        if not args.allow_web:
+            cmd.extend(["--disallowedTools", "WebSearch", "WebFetch"])
+        if args.max_turns and args.max_turns > 0:
+            cmd.extend(["--max-turns", str(args.max_turns)])
+        if args.mode == "cloud-opus":
+            cmd.extend(["--model", args.cloud_model, "--effort", args.effort])
 
-            sb = create_sandbox(task, keep=args.keep_sandboxes)
-            prompt = _build_prompt(task.instruction, args.prompt_style)
-            cmd = [
-                "claude", "-p", prompt,
-                "--permission-mode", "bypassPermissions",
-                "--strict-mcp-config",
-                "--disable-slash-commands",
-                "--no-session-persistence",
-                "--output-format", "json",
-            ]
-            if not args.allow_web:
-                cmd.extend(["--disallowedTools", "WebSearch", "WebFetch"])
-            if args.max_turns and args.max_turns > 0:
-                cmd.extend(["--max-turns", str(args.max_turns)])
-            if args.mode == "cloud-opus":
-                cmd.extend(["--model", args.cloud_model, "--effort", args.effort])
+        mem_before = probes.mem()
+        panics_before = panic_count()
+        log_off = splash_log.stat().st_size if (splash_log and splash_log.is_file()) else 0
+        proxy_off = proxy_log.stat().st_size if (proxy_log and proxy_log.is_file()) else 0
+        t0 = time.monotonic()
+        agent_status = "finished"
+        infra_error = ""
+        cc_data: dict[str, Any] = {}
 
-            mem_before = probes.mem()
-            panics_before = panic_count()
-            log_off = splash_log.stat().st_size if (splash_log and splash_log.is_file()) else 0
-            proxy_off = proxy_log.stat().st_size if (proxy_log and proxy_log.is_file()) else 0
-            t0 = time.monotonic()
-            agent_status = "finished"
-            infra_error = ""
-            cc_data: dict[str, Any] = {}
+        rc, stdout, stderr, peak_wired_gb, aborted, abort_reason = _run_with_watchdog(
+            cmd,
+            cwd=sb.workspace,
+            env=env,
+            timeout_s=args.timeout_s,
+            hard_stop_wired_gb=args.hard_stop_wired_gb,
+        )
+        wall_s = time.monotonic() - t0
+        cc_data = _parse_claude_json(stdout)
+        if aborted:
+            agent_status = "wired_guard" if abort_reason.startswith("wired_guard:") else "timeout"
+            infra_error = abort_reason
+        elif rc != 0 and not cc_data:
+            agent_status = "error"
+            infra_error = (stderr or stdout or f"rc={rc}")[-500:]
+        elif cc_data.get("is_error"):
+            agent_status = cc_data.get("terminal_reason") or "error"
+            infra_error = str(cc_data.get("result") or "")[-500:]
 
-            rc, stdout, stderr, peak_wired_gb, aborted, abort_reason = _run_with_watchdog(
-                cmd,
-                cwd=sb.workspace,
-                env=env,
-                timeout_s=args.timeout_s,
-                hard_stop_wired_gb=args.hard_stop_wired_gb,
-            )
-            wall_s = time.monotonic() - t0
-            cc_data = _parse_claude_json(stdout)
-            if aborted:
-                agent_status = "wired_guard" if abort_reason.startswith("wired_guard:") else "timeout"
-                infra_error = abort_reason
-            elif rc != 0 and not cc_data:
-                agent_status = "error"
-                infra_error = (stderr or stdout or f"rc={rc}")[-500:]
-            elif cc_data.get("is_error"):
-                agent_status = cc_data.get("terminal_reason") or "error"
-                infra_error = str(cc_data.get("result") or "")[-500:]
+        outcome = None
+        try:
+            outcome = verify(sb)
+        except Exception as exc:  # noqa: BLE001
+            infra_error = f"verifier crashed: {exc}"
+        finally:
+            sb.cleanup()
 
-            outcome = None
+        mem_after = probes.mem()
+        panics_delta = max(0, panic_count() - panics_before)
+        swap_delta = compute_swap_delta_mb(mem_before, mem_after)
+        ttft_p50, ttft_p95, dec_med, dec_p5 = _parse_splash_delta(splash_log, log_off)
+        proxy_web_calls = 0
+        if workers == 1 and proxy_log and proxy_log.is_file():
             try:
-                outcome = verify(sb)
-            except Exception as exc:  # noqa: BLE001
-                infra_error = f"verifier crashed: {exc}"
-            finally:
-                sb.cleanup()
+                with open(proxy_log, "r", encoding="utf-8", errors="replace") as pfh:
+                    pfh.seek(proxy_off)
+                    pchunk = pfh.read()
+                proxy_web_calls = len(re.findall(r"\b(?:WebSearch|web_search|web_fetch)\b", pchunk))
+            except OSError:
+                pass
 
-            mem_after = probes.mem()
-            panics_delta = max(0, panic_count() - panics_before)
-            swap_delta = compute_swap_delta_mb(mem_before, mem_after)
-            ttft_p50, ttft_p95, dec_med, dec_p5 = _parse_splash_delta(splash_log, log_off)
-            proxy_web_calls = 0
-            if proxy_log and proxy_log.is_file():
-                try:
-                    with open(proxy_log, "r", encoding="utf-8", errors="replace") as pfh:
-                        pfh.seek(proxy_off)
-                        pchunk = pfh.read()
-                    proxy_web_calls = len(re.findall(r"\b(?:WebSearch|web_search|web_fetch)\b", pchunk))
-                except OSError:
-                    pass
+        passed = bool(outcome and outcome.passed)
+        vr = outcome.report_dict() if outcome else {}
+        usage = cc_data.get("usage") or {}
+        out_det = usage.get("output_tokens_details") or {}
+        stu = usage.get("server_tool_use") or {}
+        web_search_reqs = max(int(stu.get("web_search_requests") or 0), proxy_web_calls)
+        web_fetch_reqs = int(stu.get("web_fetch_requests") or 0)
+        sub_stats = cc_data.get("subagent_stats") or {}
+        sub_spawned = int(sub_stats.get("spawned") or 0)
+        num_turns = int(cc_data.get("num_turns") or 0)
+        in_tok = (
+            int(usage.get("input_tokens") or 0)
+            + int(usage.get("cache_creation_input_tokens") or 0)
+            + int(usage.get("cache_read_input_tokens") or 0)
+        )
+        cached_tok = int(usage.get("cache_read_input_tokens") or 0)
+        out_tok = int(usage.get("output_tokens") or 0)
+        reas_tok = int(out_det.get("thinking_tokens") or 0)
 
-            passed = bool(outcome and outcome.passed)
-            vr = outcome.report_dict() if outcome else {}
-            usage = cc_data.get("usage") or {}
-            out_det = usage.get("output_tokens_details") or {}
-            stu = usage.get("server_tool_use") or {}
-            web_search_reqs = max(int(stu.get("web_search_requests") or 0), proxy_web_calls)
-            web_fetch_reqs = int(stu.get("web_fetch_requests") or 0)
-            sub_stats = cc_data.get("subagent_stats") or {}
-            sub_spawned = int(sub_stats.get("spawned") or 0)
-            num_turns = int(cc_data.get("num_turns") or 0)
-            in_tok = (
-                int(usage.get("input_tokens") or 0)
-                + int(usage.get("cache_creation_input_tokens") or 0)
-                + int(usage.get("cache_read_input_tokens") or 0)
-            )
-            cached_tok = int(usage.get("cache_read_input_tokens") or 0)
-            out_tok = int(usage.get("output_tokens") or 0)
-            reas_tok = int(out_det.get("thinking_tokens") or 0)
+        vr.update({
+            "agent_status": agent_status,
+            "agent_version": f"claude-code-{args.mode}-{args.prompt_style}",
+            "prompt_style": args.prompt_style,
+            "subagent_stats": sub_stats,
+            "subagent_spawned": sub_spawned,
+            "allow_web": bool(args.allow_web),
+            "web_search_requests": web_search_reqs,
+            "web_fetch_requests": web_fetch_reqs,
+            "total_cost_usd": cc_data.get("total_cost_usd"),
+            "session_id": cc_data.get("session_id"),
+            "infra_error": infra_error,
+        })
 
-            vr.update({
-                "agent_status": agent_status,
-                "agent_version": f"claude-code-{args.mode}-{args.prompt_style}",
-                "prompt_style": args.prompt_style,
-                "subagent_stats": sub_stats,
-                "subagent_spawned": sub_spawned,
-                "allow_web": bool(args.allow_web),
-                "web_search_requests": web_search_reqs,
-                "web_fetch_requests": web_fetch_reqs,
-                "total_cost_usd": cc_data.get("total_cost_usd"),
-                "session_id": cc_data.get("session_id"),
-                "infra_error": infra_error,
-            })
+        if passed:
+            f_class, f_detail = "none", ""
+        elif infra_error and agent_status in ("error", "api_error", "wired_guard"):
+            f_class, f_detail = "infrastructure", infra_error
+        elif agent_status == "timeout":
+            f_class, f_detail = "execution", infra_error
+        elif outcome and not outcome.scope_pass:
+            f_class, f_detail = "coherence", "protected path modified"
+        elif outcome and not outcome.regression_pass:
+            f_class, f_detail = "coherence", "smoke regression failed"
+        else:
+            f_class, f_detail = "verification", "hidden verifier tests failed"
 
-            if passed:
-                f_class, f_detail = "none", ""
-            elif infra_error and agent_status in ("error", "api_error", "wired_guard"):
-                f_class, f_detail = "infrastructure", infra_error
-            elif agent_status == "timeout":
-                f_class, f_detail = "execution", infra_error
-            elif outcome and not outcome.scope_pass:
-                f_class, f_detail = "coherence", "protected path modified"
-            elif outcome and not outcome.regression_pass:
-                f_class, f_detail = "coherence", "smoke regression failed"
-            else:
-                f_class, f_detail = "verification", "hidden verifier tests failed"
-
-            rec = {
-                "model_id": args.arm_name,
-                "task_id": task.task_id,
-                "category": task.category,
-                "trial_idx": trial_idx,
-                "reasoning_effort": args.effort,
-                "reward": outcome.reward if outcome else 0.0,
-                "passed": passed,
-                "blockers_passed": bool(outcome and outcome.blockers_passed),
-                "functional_pass": bool(outcome and outcome.functional_pass),
-                "reverse_test_pass": None,
-                "regression_pass": bool(outcome and outcome.regression_pass),
-                "scope_pass": bool(outcome and outcome.scope_pass),
-                "first_try_pass": passed and int(sub_stats.get("failed") or 0) == 0,
-                "failure_class": f_class,
-                "failure_detail": f_detail,
-                "wall_s": round(wall_s, 3),
-                "turns_used": num_turns,
-                "total_prompt_tokens": in_tok,
-                "total_cached_tokens": cached_tok,
-                "total_completion_tokens": out_tok,
-                "total_reasoning_tokens": reas_tok,
-                "ttft_p50_s": ttft_p50,
-                "ttft_p95_s": ttft_p95,
-                "decode_tps_median": dec_med,
-                "decode_tps_p95_low": dec_p5,
-                "schema_error_count": 0,
-                "step_repetition_count": 0,
-                "peak_wired_gb": peak_wired_gb,
-                "swap_delta_mb": swap_delta,
-                "panics_delta": panics_delta,
-                "turns": [],
-                "verifier_report": vr,
-            }
+        rec = {
+            "model_id": args.arm_name,
+            "task_id": task.task_id,
+            "category": task.category,
+            "trial_idx": trial_idx,
+            "reasoning_effort": args.effort,
+            "reward": outcome.reward if outcome else 0.0,
+            "passed": passed,
+            "blockers_passed": bool(outcome and outcome.blockers_passed),
+            "functional_pass": bool(outcome and outcome.functional_pass),
+            "reverse_test_pass": None,
+            "regression_pass": bool(outcome and outcome.regression_pass),
+            "scope_pass": bool(outcome and outcome.scope_pass),
+            "first_try_pass": passed and int(sub_stats.get("failed") or 0) == 0,
+            "failure_class": f_class,
+            "failure_detail": f_detail,
+            "wall_s": round(wall_s, 3),
+            "turns_used": num_turns,
+            "total_prompt_tokens": in_tok,
+            "total_cached_tokens": cached_tok,
+            "total_completion_tokens": out_tok,
+            "total_reasoning_tokens": reas_tok,
+            "ttft_p50_s": ttft_p50,
+            "ttft_p95_s": ttft_p95,
+            "decode_tps_median": dec_med,
+            "decode_tps_p95_low": dec_p5,
+            "schema_error_count": 0,
+            "step_repetition_count": 0,
+            "peak_wired_gb": peak_wired_gb,
+            "swap_delta_mb": swap_delta,
+            "panics_delta": panics_delta,
+            "turns": [],
+            "verifier_report": vr,
+        }
+        with write_lock:
             results.append(rec)
             _atomic_write_json(out_path, results)
             hp, ht, ps = vr.get("hidden_passed"), vr.get("hidden_total"), vr.get("partial_score")
@@ -426,10 +430,36 @@ def main() -> int:
             )
             if panics_delta > 0:
                 print("[cc-frontier] KERNEL PANIC DETECTED — aborting!", flush=True)
+                abort_code["code"] = 2
+                abort_evt.set()
                 return 2
             if agent_status == "wired_guard":
                 print(f"[cc-frontier] WIRED GUARD TRIPPED ({infra_error}) — aborting!", flush=True)
+                abort_code["code"] = 3
+                abort_evt.set()
                 return 3
+        return 0
+
+    pending = [
+        (task, trial_idx)
+        for task in tasks
+        for trial_idx in range(args.trials)
+        if (task.task_id.split("/")[-1], trial_idx) not in done
+    ]
+    if workers > 1:
+        print(f"[cc-frontier] running {len(pending)} pending trial(s) with workers={workers}", flush=True)
+        with ThreadPoolExecutor(max_workers=workers) as ex:
+            futs = [ex.submit(_run_one_trial, t, idx) for t, idx in pending]
+            for fut in as_completed(futs):
+                fut.result()
+    else:
+        for t, idx in pending:
+            rc = _run_one_trial(t, idx)
+            if rc != 0:
+                return rc
+
+    if abort_evt.is_set() and abort_code["code"] != 0:
+        return abort_code["code"]
 
     passed_n = sum(1 for r in results if r.get("passed"))
     print(f"[cc-frontier] DONE {args.arm_name}: {passed_n}/{len(results)} -> {out_path}", flush=True)

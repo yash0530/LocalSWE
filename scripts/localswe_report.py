@@ -134,8 +134,11 @@ def summarize_arm(name: str, rows: list[dict[str, Any]]) -> dict[str, Any]:
     task_pass_means = [statistics.mean(1.0 if r.get("passed") else 0.0 for r in rs) for rs in by_task.values()]
     ci_lo, ci_hi = cluster_bootstrap_ci(task_pass_means)
     n_tasks = len(by_task)
+    max_trials_per_task = max((len(rs) for rs in by_task.values()), default=0)
     pass2_n = sum(1 for rs in by_task.values() if len(rs) >= 2 and all(r.get("passed") for r in rs))
     pass_at2_n = sum(1 for rs in by_task.values() if any(r.get("passed") for r in rs))
+    pass2_pct = round(pass2_n / max(1, n_tasks) * 100.0, 1) if max_trials_per_task >= 2 else None
+    pass_at2_pct = round(pass_at2_n / max(1, n_tasks) * 100.0, 1) if max_trials_per_task >= 2 else None
     partials = [partial_score_of(r) for r in rows]
     gains = [norm_gain_of(r) for r in rows]
     wall_h = sum(float(r.get("wall_s") or 0.0) for r in rows) / 3600.0
@@ -153,6 +156,12 @@ def summarize_arm(name: str, rows: list[dict[str, Any]]) -> dict[str, Any]:
     panics = sum(int(r.get("panics_delta") or 0) for r in rows)
     subs_vals = [int((r.get("verifier_report") or {}).get("subagent_spawned") or 0) for r in rows]
     mean_subs = round(statistics.mean(subs_vals), 2) if subs_vals else 0.0
+    web_vals = [
+        int((r.get("verifier_report") or {}).get("web_search_requests") or 0)
+        + int((r.get("verifier_report") or {}).get("web_fetch_requests") or 0)
+        for r in rows
+    ]
+    web_calls_mean = round(statistics.mean(web_vals), 2) if web_vals else 0.0
 
     pillar_scores: dict[str, dict[str, Any]] = {}
     for pillar in PILLARS:
@@ -174,8 +183,8 @@ def summarize_arm(name: str, rows: list[dict[str, Any]]) -> dict[str, Any]:
         "passed": len(passed),
         "pass1_pct": round(len(passed) / max(1, n) * 100.0, 1),
         "pass1_ci95": [round(ci_lo, 1), round(ci_hi, 1)],
-        "pass2_pct": round(pass2_n / max(1, n_tasks) * 100.0, 1),
-        "pass_at2_pct": round(pass_at2_n / max(1, n_tasks) * 100.0, 1),
+        "pass2_pct": pass2_pct,
+        "pass_at2_pct": pass_at2_pct,
         "mean_partial_pct": round(statistics.mean(partials) * 100.0, 1) if partials else 0.0,
         "norm_gain_pct": round(statistics.mean(gains) * 100.0, 1) if gains else 0.0,
         "wall_h": round(wall_h, 2),
@@ -193,6 +202,7 @@ def summarize_arm(name: str, rows: list[dict[str, Any]]) -> dict[str, Any]:
         "max_swap_mb": round(max_swap, 1),
         "panics": panics,
         "mean_subs": mean_subs,
+        "web_calls_mean": web_calls_mean,
         "pillars": pillar_scores,
         "_by_task": by_task,
     }
@@ -245,23 +255,29 @@ def paired_task_tests(a: dict[str, Any], b: dict[str, Any]) -> dict[str, Any]:
 
 def render_markdown(summaries: list[dict[str, Any]], pairs: list[dict[str, Any]]) -> str:
     show_subs = any(s.get("mean_subs", 0) > 0 for s in summaries)
+    show_web = any(s.get("web_calls_mean", 0) > 0 for s in summaries)
     lines = [
         "# LocalSWE Leaderboard",
         "",
         "| Arm | Trials | Pass@1 (Cluster CI) | Pass^2 | Pass@2 | Partial | Norm Gain | Decode (t/s) | Solved/Hr | Wall (h) | Med Turns |"
         + (" Subs |" if show_subs else "")
+        + (" Web |" if show_web else "")
         + " Schema Err | Swap / Panics |",
         "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |"
         + (" :---: |" if show_subs else "")
+        + (" :---: |" if show_web else "")
         + " :---: | :---: |",
     ]
     for s in summaries:
         subs_col = f" {s.get('mean_subs', 0.0):.1f} |" if show_subs else ""
+        web_col = f" {s.get('web_calls_mean', 0.0):.1f} |" if show_web else ""
+        p2 = f"{s['pass2_pct']:.1f}%" if s.get("pass2_pct") is not None else "—"
+        pa2 = f"{s['pass_at2_pct']:.1f}%" if s.get("pass_at2_pct") is not None else "—"
         lines.append(
             f"| `{s['arm']}` | {s['trials']} | **{s['pass1_pct']:.1f}%** ({s['passed']}/{s['trials']}) "
-            f"`[{s['pass1_ci95'][0]:.1f}, {s['pass1_ci95'][1]:.1f}]` | {s['pass2_pct']:.1f}% | {s['pass_at2_pct']:.1f}% "
+            f"`[{s['pass1_ci95'][0]:.1f}, {s['pass1_ci95'][1]:.1f}]` | {p2} | {pa2} "
             f"| {s['mean_partial_pct']:.1f}% | **{s['norm_gain_pct']:.1f}%** | {s['decode_tps_med']:.1f} | {s['solved_per_hr']:.2f} "
-            f"| {s['wall_h']:.2f} | {s['med_turns']:.1f} |" + subs_col + f" {s['schema_errors']} | {s['max_swap_mb']:.0f}MB / {s['panics']} |"
+            f"| {s['wall_h']:.2f} | {s['med_turns']:.1f} |" + subs_col + web_col + f" {s['schema_errors']} | {s['max_swap_mb']:.0f}MB / {s['panics']} |"
         )
     if pairs:
         lines += [
