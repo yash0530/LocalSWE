@@ -1,13 +1,19 @@
-# LocalSWE Leaderboard (Live)
+# LocalSWE Leaderboard
 
-_Last updated: 2026-12-30. Hardware: Apple M5 Pro (`Mac17,8`), `64.0 GB` unified memory, `52.0 GiB` Metal wired cap, Splash `1.9.2` + DFlash2 via real Claude Code CLI (`claude -p`)._
+| Arm | Trials | Pass@1 (Cluster CI) | Pass^2 | Pass@2 | Partial | Norm Gain | Decode (t/s) | Solved/Hr | Wall (h) | Med Turns | Subs | Schema Err | Swap / Panics |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `claude-opus-5-6-high-cc` | 25 | **84.0%** (21/25) `[68.0, 96.0]` | — | — | 96.7% | **95.3%** | 0.0 | 6.71 | 3.13 | 8.0 | 0.0 | 0 | 0MB / 0 |
+| `qwen4-oq6e-xhigh-cc` | 16 | **31.2%** (5/16) `[12.5, 56.2]` | — | — | 90.3% | **83.5%** | 112.9 | 0.46 | 10.88 | 63.0 | 0.2 | 0 | 568MB / 0 |
 
-## Status
+## Paired Task-Level Significance Tests (Clustered Bootstrap B=10,000 & Exact Sign Test)
 
-- **Arm 1/8 (`qwen4-oq6e-xhigh-cc`):** Running (`5/25` `t0` trials preserved, `--trials 1 --workers 2`).
-- **Arms 2–4 + 1 cond. (Part A — Offline Standard, `xhigh`):** `qwen4-ud-q4km-xhigh-cc`, `muse-int4-xhigh-cc`, `muse-q8-xhigh-cc` *(+ `muse-ud-q6-xhigh-cc` only if `Q8_0` beats `INT4` by ≥2 tasks)* — queued serially.
-- **Arms 5–6 (Part B — Offline Push Harder + Subagents, `xhigh`):** `qwen4-oq6e-xhigh-cc-subagents`, `muse-best-xhigh-cc-subagents` — queued serially.
-- **Arms 7–8 (Part C — Brave Web-Enabled A/B, `xhigh`):** `qwen4-oq6e-xhigh-cc-web`, `muse-best-xhigh-cc-web` — queued serially.
+| Comparison (A vs B) | Tasks | A>B / B>A / Tie | Sign p | Pass@1 Δ (95% CI) | Norm Gain Δ (95% CI) |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| `qwen4-oq6e-xhigh-cc` vs `claude-opus-5-6-high-cc` | 16 | 0 / 7 / 9 | `0.0156` | -43.8 pts `[-68.8, -18.8]` | -9.2 pts `[-25.1, +9.1]` |
 
-This file is automatically replaced by `scripts/localswe_report.py` output after each completed arm and milestone.
-Read the full companion paper in **[`../PAPER.md`](../PAPER.md)**.
+## 5-Pillar Breakdown (Pass@1 / Norm Gain)
+
+| Arm | Distributed & DB | Compilers, PL & VMs | Automata & Protocols | Reasoning & Optim. | Large-Repo & Security |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| `claude-opus-5-6-high-cc` | 100% / 100% | 60% / 80% | 60% / 97% | 100% / 100% | 100% / 100% |
+| `qwen4-oq6e-xhigh-cc` | 75% / 92% | 0% / 89% | 0% / 69% | 50% / 83% | — |
