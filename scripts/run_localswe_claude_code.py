@@ -41,6 +41,10 @@ SPLASH_DONE_RE = re.compile(
     r"Done\s*·.*?TTFT\s+(?P<ttft>\d+(?:\.\d+)?)s\s*·\s*(?P<tps>\d+(?:\.\d+)?)\s*tok/s",
     re.IGNORECASE,
 )
+RATE_LIMIT_RE = re.compile(
+    r"hit your limit|rate.?limit|usage limit|too many requests|\b429\b|overloaded_error|resets\s+\d",
+    re.IGNORECASE,
+)
 
 PUSH_SUBAGENTS_SUFFIX = """
 
@@ -302,10 +306,25 @@ def main() -> int:
             cwd=sb.workspace,
             env=env,
             timeout_s=args.timeout_s,
-            hard_stop_wired_gb=args.hard_stop_wired_gb,
+            hard_stop_wired_gb=(args.hard_stop_wired_gb if args.mode == "local-splash" else 9999.0),
         )
         wall_s = time.monotonic() - t0
         cc_data = _parse_claude_json(stdout)
+        if (
+            args.mode == "cloud-opus"
+            and (cc_data.get("is_error") or rc != 0)
+            and RATE_LIMIT_RE.search(f"{cc_data.get('result', '')}\n{stderr}\n{stdout}")
+        ):
+            msg = str(cc_data.get("result") or stderr or stdout)[-500:].replace("\n", " ")
+            sb.cleanup()
+            with write_lock:
+                print(
+                    f"[cc-frontier] RATE LIMIT HIT on {task.task_id}#{trial_idx} — pausing cleanly without saving failed row: {msg}",
+                    flush=True,
+                )
+                abort_code["code"] = 4
+                abort_evt.set()
+            return 4
         if aborted:
             agent_status = "wired_guard" if abort_reason.startswith("wired_guard:") else "timeout"
             infra_error = abort_reason
