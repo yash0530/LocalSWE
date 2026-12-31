@@ -380,6 +380,7 @@ def main() -> int:
             "agent_status": agent_status,
             "agent_version": f"claude-code-{args.mode}-{args.prompt_style}",
             "prompt_style": args.prompt_style,
+            "workers": workers,
             "subagent_stats": sub_stats,
             "subagent_spawned": sub_spawned,
             "allow_web": bool(args.allow_web),

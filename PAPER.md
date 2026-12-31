@@ -140,14 +140,18 @@ Every simulated agent holds **0% shared prefix** with its peers, forcing full KV
 
 ## 6. LocalSWE Results
 
-Live leaderboard tracked at [`results_localswe/LEADERBOARD.md`](results_localswe/LEADERBOARD.md). Results populate here serially as each arm finishes:
+Live leaderboard tracked at [`results_localswe/LEADERBOARD.md`](results_localswe/LEADERBOARD.md).
 
-| # | Arm | Part | Status |
-|---:|---|---|---|
-| 1 | `qwen4-oq6e-xhigh-cc` | Part A (Standard) | Running (`5/25` done, `--workers 2`) |
-| 2–4 (+1 cond.) | `qwen4-ud-q4km-xhigh-cc`, `muse-int4-xhigh-cc`, `muse-q8-xhigh-cc` *(+ `muse-ud-q6-xhigh-cc` if `Q8_0` − `INT4` ≥ 2)* | Part A (Standard) | Queued |
-| 5–6 | `qwen4-oq6e-xhigh-cc-subagents`, `muse-best-xhigh-cc-subagents` | Part B (Push + Subagents) | Queued |
-| 7–8 | `qwen4-oq6e-xhigh-cc-web`, `muse-best-xhigh-cc-web` | Part C (Brave Web A/B) | Queued |
+| Arm | Trials | Pass@1 (Cluster CI) | Partial | Norm Gain | Med Turns | Subs | Swap / Panics | Status |
+|---|---:|---:|---:|---:|---:|---:|---:|---|
+| **`claude-opus-5-6-high-cc`** | `25` | **`88.0%`** (`22/25`) `[72.0, 100.0]` | `99.2%` | **`99.0%`** | `9.0` | `0.0` | `0MB / 0` | Complete (`1,084/1,089` tests) |
+| **`qwen4-oq6e-xhigh-cc`** | `25` | **`36.0%`** (`9/25`) `[16.0, 56.0]` | `93.4%` | **`88.5%`** | `70.0` | `0.2` | `568MB / 0` | Complete (`100%` Large-Repo & Sec.) |
+| `qwen4-ud-q4km-xhigh-cc` | — | — | — | — | — | — | — | Launching |
+| `muse-int4-xhigh-cc`, `muse-q8-xhigh-cc` *(+ cond. `muse-ud-q6`)* | — | — | — | — | — | — | — | Queued |
+| `qwen4-oq6e-xhigh-cc-subagents`, `muse-best-xhigh-cc-subagents` | — | — | — | — | — | — | — | Queued |
+| `qwen4-oq6e-xhigh-cc-web`, `muse-best-xhigh-cc-web` | — | — | — | — | — | — | — | Queued |
+
+**Methodological notes (Gate 2 audit):** Results are single-trial (`25` tasks/arm, exact task-level sign test `qwen4-oq6e` vs `claude-opus-5-6`: `0/13/12`, `p = 0.0002`, `-52.0 pts` Pass@1 / `-10.5 pts` Norm Gain). `claude-opus-5-6` runs at `high` effort vs local `xhigh` (verified on every Splash log request via `effort xhigh (chat_template_kwargs) · thinking on`). Two `SIGTERM`-interrupted rows from a manual pause were cleanly rerun per arm (`04,06` for Opus; `06,07` for Qwen4 `oQ6e`). Standard arms keep Claude Code's `Agent` tool available (subagent work may be excluded from parent turn/token counts), so Part B measures *explicit prompting* vs *default availability*. Single-stream latency is reported strictly from Stage 1/2 (`concurrency=1`); `workers=2` LocalSWE runs measure accuracy and batch throughput.
 
 ---
 

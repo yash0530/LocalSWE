@@ -256,28 +256,32 @@ def paired_task_tests(a: dict[str, Any], b: dict[str, Any]) -> dict[str, Any]:
 def render_markdown(summaries: list[dict[str, Any]], pairs: list[dict[str, Any]]) -> str:
     show_subs = any(s.get("mean_subs", 0) > 0 for s in summaries)
     show_web = any(s.get("web_calls_mean", 0) > 0 for s in summaries)
+    show_schema = any(s.get("schema_errors", 0) > 0 for s in summaries)
     lines = [
         "# LocalSWE Leaderboard",
         "",
         "| Arm | Trials | Pass@1 (Cluster CI) | Pass^2 | Pass@2 | Partial | Norm Gain | Decode (t/s) | Solved/Hr | Wall (h) | Med Turns |"
         + (" Subs |" if show_subs else "")
         + (" Web |" if show_web else "")
-        + " Schema Err | Swap / Panics |",
+        + (" Schema Err |" if show_schema else "")
+        + " Swap / Panics |",
         "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |"
         + (" :---: |" if show_subs else "")
         + (" :---: |" if show_web else "")
-        + " :---: | :---: |",
+        + (" :---: |" if show_schema else "")
+        + " :---: |",
     ]
     for s in summaries:
         subs_col = f" {s.get('mean_subs', 0.0):.1f} |" if show_subs else ""
         web_col = f" {s.get('web_calls_mean', 0.0):.1f} |" if show_web else ""
+        schema_col = f" {s['schema_errors']} |" if show_schema else ""
         p2 = f"{s['pass2_pct']:.1f}%" if s.get("pass2_pct") is not None else "—"
         pa2 = f"{s['pass_at2_pct']:.1f}%" if s.get("pass_at2_pct") is not None else "—"
         lines.append(
             f"| `{s['arm']}` | {s['trials']} | **{s['pass1_pct']:.1f}%** ({s['passed']}/{s['trials']}) "
             f"`[{s['pass1_ci95'][0]:.1f}, {s['pass1_ci95'][1]:.1f}]` | {p2} | {pa2} "
             f"| {s['mean_partial_pct']:.1f}% | **{s['norm_gain_pct']:.1f}%** | {s['decode_tps_med']:.1f} | {s['solved_per_hr']:.2f} "
-            f"| {s['wall_h']:.2f} | {s['med_turns']:.1f} |" + subs_col + web_col + f" {s['schema_errors']} | {s['max_swap_mb']:.0f}MB / {s['panics']} |"
+            f"| {s['wall_h']:.2f} | {s['med_turns']:.1f} |" + subs_col + web_col + schema_col + f" {s['max_swap_mb']:.0f}MB / {s['panics']} |"
         )
     if pairs:
         lines += [
