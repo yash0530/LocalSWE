@@ -4,32 +4,30 @@
       "arm": "claude-opus-5-6-high-cc",
       "trials": 25,
       "tasks": 25,
-      "passed": 21,
-      "pass1_pct": 84.0,
+      "passed": 22,
+      "pass1_pct": 88.0,
       "pass1_ci95": [
-        68.0,
-        96.0
+        72.0,
+        100.0
       ],
       "pass2_pct": null,
       "pass_at2_pct": null,
-      "mean_partial_pct": 96.7,
-      "norm_gain_pct": 95.3,
-      "wall_h": 3.13,
-      "solved_per_hr": 6.71,
+      "mean_partial_pct": 99.2,
+      "norm_gain_pct": 99.0,
+      "wall_h": 3.23,
+      "solved_per_hr": 6.81,
       "decode_tps_med": 0.0,
-      "med_turns": 8,
-      "med_comp_tok_passed": 40586,
-      "med_reasoning_tok_all": 12727,
+      "med_turns": 9,
+      "med_comp_tok_passed": 41383,
+      "med_reasoning_tok_all": 17831,
       "schema_errors": 0,
       "step_repetitions": 0,
       "length_truncations": 0,
       "failure_classes": {
-        "verification": 2,
-        "infrastructure": 2
+        "verification": 3
       },
       "fail_statuses": {
-        "finished": 2,
-        "error": 2
+        "finished": 3
       },
       "peak_wired_gb": 43.02,
       "max_swap_mb": 0.0,
@@ -45,18 +43,18 @@
           "norm_gain_pct": 100.0
         },
         "Compilers, PL & VMs": {
-          "passed": 3,
+          "passed": 4,
           "total": 5,
-          "pass1_pct": 60.0,
-          "mean_partial_pct": 86.2,
-          "norm_gain_pct": 79.5
+          "pass1_pct": 80.0,
+          "mean_partial_pct": 99.7,
+          "norm_gain_pct": 99.5
         },
         "Automata & Protocols": {
           "passed": 3,
           "total": 5,
           "pass1_pct": 60.0,
-          "mean_partial_pct": 97.5,
-          "norm_gain_pct": 97.0
+          "mean_partial_pct": 96.2,
+          "norm_gain_pct": 95.6
         },
         "Reasoning & Optim.": {
           "passed": 6,
@@ -76,39 +74,39 @@
     },
     {
       "arm": "qwen4-oq6e-xhigh-cc",
-      "trials": 16,
-      "tasks": 16,
+      "trials": 17,
+      "tasks": 17,
       "passed": 5,
-      "pass1_pct": 31.2,
+      "pass1_pct": 29.4,
       "pass1_ci95": [
-        12.5,
-        56.2
+        11.8,
+        52.9
       ],
       "pass2_pct": null,
       "pass_at2_pct": null,
-      "mean_partial_pct": 90.3,
-      "norm_gain_pct": 83.5,
-      "wall_h": 10.88,
-      "solved_per_hr": 0.46,
-      "decode_tps_med": 112.9,
-      "med_turns": 63.0,
+      "mean_partial_pct": 90.7,
+      "norm_gain_pct": 84.2,
+      "wall_h": 11.87,
+      "solved_per_hr": 0.42,
+      "decode_tps_med": 112.2,
+      "med_turns": 66,
       "med_comp_tok_passed": 177681,
       "med_reasoning_tok_all": 0,
       "schema_errors": 0,
       "step_repetitions": 0,
       "length_truncations": 0,
       "failure_classes": {
-        "verification": 9,
+        "verification": 10,
         "infrastructure": 2
       },
       "fail_statuses": {
-        "finished": 9,
+        "finished": 10,
         "error": 2
       },
       "peak_wired_gb": 43.04,
       "max_swap_mb": 567.7,
       "panics": 0,
-      "mean_subs": 0.25,
+      "mean_subs": 0.24,
       "web_calls_mean": 0,
       "pillars": {
         "Distributed & DB": {
@@ -120,10 +118,10 @@
         },
         "Compilers, PL & VMs": {
           "passed": 0,
-          "total": 4,
+          "total": 5,
           "pass1_pct": 0.0,
-          "mean_partial_pct": 90.6,
-          "norm_gain_pct": 89.0
+          "mean_partial_pct": 91.8,
+          "norm_gain_pct": 90.2
         },
         "Automata & Protocols": {
           "passed": 0,
@@ -146,20 +144,20 @@
     {
       "a": "qwen4-oq6e-xhigh-cc",
       "b": "claude-opus-5-6-high-cc",
-      "paired_tasks": 16,
+      "paired_tasks": 17,
       "a_wins": 0,
-      "b_wins": 7,
-      "ties": 9,
-      "task_sign_p": 0.0156,
-      "pass1_delta_pts": -43.8,
+      "b_wins": 9,
+      "ties": 8,
+      "task_sign_p": 0.0039,
+      "pass1_delta_pts": -52.9,
       "pass1_delta_ci95": [
-        -68.8,
-        -18.8
+        -76.5,
+        -29.4
       ],
-      "norm_gain_delta_pts": -9.2,
+      "norm_gain_delta_pts": -14.4,
       "norm_gain_delta_ci95": [
-        -25.1,
-        9.1
+        -25.3,
+        -5.6
       ]
     }
   ]
