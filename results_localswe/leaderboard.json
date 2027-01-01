@@ -73,6 +73,79 @@
       }
     },
     {
+      "arm": "muse-int4-xhigh-cc",
+      "trials": 25,
+      "tasks": 25,
+      "passed": 12,
+      "pass1_pct": 48.0,
+      "pass1_ci95": [
+        28.0,
+        68.0
+      ],
+      "pass2_pct": null,
+      "pass_at2_pct": null,
+      "mean_partial_pct": 92.5,
+      "norm_gain_pct": 88.2,
+      "wall_h": 9.16,
+      "solved_per_hr": 1.31,
+      "decode_tps_med": 77.1,
+      "med_turns": 48,
+      "med_comp_tok_passed": 41792,
+      "med_reasoning_tok_all": 0,
+      "schema_errors": 0,
+      "step_repetitions": 0,
+      "length_truncations": 0,
+      "failure_classes": {
+        "verification": 12,
+        "coherence": 1
+      },
+      "fail_statuses": {
+        "finished": 13
+      },
+      "peak_wired_gb": 43.01,
+      "max_swap_mb": 0.0,
+      "panics": 0,
+      "mean_subs": 0,
+      "web_calls_mean": 0,
+      "pillars": {
+        "Distributed & DB": {
+          "passed": 2,
+          "total": 5,
+          "pass1_pct": 40.0,
+          "mean_partial_pct": 93.3,
+          "norm_gain_pct": 93.2
+        },
+        "Compilers, PL & VMs": {
+          "passed": 2,
+          "total": 5,
+          "pass1_pct": 40.0,
+          "mean_partial_pct": 98.4,
+          "norm_gain_pct": 97.6
+        },
+        "Automata & Protocols": {
+          "passed": 2,
+          "total": 5,
+          "pass1_pct": 40.0,
+          "mean_partial_pct": 93.7,
+          "norm_gain_pct": 83.2
+        },
+        "Reasoning & Optim.": {
+          "passed": 2,
+          "total": 6,
+          "pass1_pct": 33.3,
+          "mean_partial_pct": 80.7,
+          "norm_gain_pct": 72.6
+        },
+        "Large-Repo & Security": {
+          "passed": 4,
+          "total": 4,
+          "pass1_pct": 100.0,
+          "mean_partial_pct": 100.0,
+          "norm_gain_pct": 100.0
+        }
+      }
+    },
+    {
       "arm": "qwen4-oq6e-xhigh-cc",
       "trials": 25,
       "tasks": 25,
@@ -219,6 +292,25 @@
     }
   ],
   "pairs": [
+    {
+      "a": "muse-int4-xhigh-cc",
+      "b": "claude-opus-5-6-high-cc",
+      "paired_tasks": 25,
+      "a_wins": 0,
+      "b_wins": 10,
+      "ties": 15,
+      "task_sign_p": 0.002,
+      "pass1_delta_pts": -40.0,
+      "pass1_delta_ci95": [
+        -60.0,
+        -20.0
+      ],
+      "norm_gain_delta_pts": -10.8,
+      "norm_gain_delta_ci95": [
+        -24.4,
+        -2.0
+      ]
+    },
     {
       "a": "qwen4-oq6e-xhigh-cc",
       "b": "claude-opus-5-6-high-cc",
