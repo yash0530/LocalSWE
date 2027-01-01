@@ -145,12 +145,15 @@ Live leaderboard tracked at [`results_localswe/LEADERBOARD.md`](results_localswe
 | Arm | Trials | Pass@1 (Cluster CI) | Partial | Norm Gain | Med Turns | Subs | Swap / Panics | Status |
 |---|---:|---:|---:|---:|---:|---:|---:|---|
 | **`claude-opus-5-6-high-cc`** | `25` | **`88.0%`** (`22/25`) `[72.0, 100.0]` | `99.2%` | **`99.0%`** | `9.0` | `0.0` | `0MB / 0` | Complete (`1,084/1,089` tests) |
-| **`muse-int4-xhigh-cc`** | `25` | **`48.0%`** (`12/25`) `[28.0, 68.0]` | `92.5%` | **`88.2%`** | `48.0` | `0.0` | `0MB / 0` | Complete (`1.31` solved/hr, `100%` Large-Repo & Sec.) |
+| **`muse-int4-xhigh-cc`** | `25` | **`48.0%`** (`12/25`) `[28.0, 68.0]` | `92.5%` | **`88.2%`** | `48.0` | `0.0` | `0MB / 0` | Complete (**Part A winner**, `1.31` solved/hr) |
+| **`muse-q8-xhigh-cc`** | `25` | **`44.0%`** (`11/25`) `[24.0, 64.0]` | `96.9%` | **`94.2%`** | `43.0` | `0.0` | `0MB / 0` | Complete (`-4.8 pts` Norm Gain vs Opus) |
 | **`qwen4-oq6e-xhigh-cc`** | `25` | **`36.0%`** (`9/25`) `[16.0, 56.0]` | `93.4%` | **`88.5%`** | `70.0` | `0.2` | `568MB / 0` | Complete (`100%` Large-Repo & Sec.) |
 | **`qwen4-ud-q4km-xhigh-cc`** | `25` | **`36.0%`** (`9/25`) `[16.0, 56.0]` | `90.7%` | **`76.1%`** | `109.0` | `0.4` | `1836MB / 0` | Complete (higher variance) |
-| `muse-q8-xhigh-cc` *(+ cond. `muse-ud-q6`)* | — | — | — | — | — | — | — | Running |
-| `qwen4-oq6e-xhigh-cc-subagents`, `muse-best-xhigh-cc-subagents` | — | — | — | — | — | — | — | Queued |
-| `qwen4-oq6e-xhigh-cc-web`, `muse-best-xhigh-cc-web` | — | — | — | — | — | — | — | Queued |
+| `qwen4-oq6e-xhigh-cc-subagents` | — | — | — | — | — | — | — | Running |
+| `muse-int4-xhigh-cc-subagents` | — | — | — | — | — | — | — | Queued |
+| `qwen4-oq6e-xhigh-cc-web`, `muse-int4-xhigh-cc-web` | — | — | — | — | — | — | — | Queued |
+
+*(Adaptive bracket: `muse-ud-q6-xhigh-cc` skipped because `muse-q8-xhigh-cc` [`11/25`] did not beat `muse-int4-xhigh-cc` [`12/25`] by ≥2 strict passes; `muse-int4-xhigh-cc` advances to Parts B & C.)*
 
 **Methodological notes (Gate 2 audit):** Results are single-trial (`25` tasks/arm, exact task-level sign test `qwen4-oq6e` vs `claude-opus-5-6`: `0/13/12`, `p = 0.0002`, `-52.0 pts` Pass@1 / `-10.5 pts` Norm Gain). `claude-opus-5-6` runs at `high` effort vs local `xhigh` (verified on every Splash log request via `effort xhigh (chat_template_kwargs) · thinking on`). Two `SIGTERM`-interrupted rows from a manual pause were cleanly rerun per arm (`04,06` for Opus; `06,07` for Qwen4 `oQ6e`). Standard arms keep Claude Code's `Agent` tool available (subagent work may be excluded from parent turn/token counts), so Part B measures *explicit prompting* vs *default availability*. Single-stream latency is reported strictly from Stage 1/2 (`concurrency=1`); `workers=2` LocalSWE runs measure accuracy and batch throughput.
 
